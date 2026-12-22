@@ -1,0 +1,3009 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kestrel — Minimalist Crypto Vault</title>
+  <meta name="description" content="Minimalist dark-mode crypto transaction app with biometric security, QR send/receive support, and detailed transaction history." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23f4f4f5'/%3E%3Cpath d='M16 6L7.5 13L16 26L24.5 13L16 6Z' fill='none' stroke='%2309090b' stroke-width='2.6' stroke-linejoin='round'/%3E%3Cpath d='M7.5 13H24.5' stroke='%2309090b' stroke-width='2.4'/%3E%3C/svg%3E" />
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    /* Scoped dark-mode design system (no :root overrides of host tokens) */
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background-color: #08080a;
+      color: #f4f4f5;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    .kestrel-app {
+      --bg: #08080a;
+      --rail: #0b0b0e;
+      --surface: #111114;
+      --surface-hover: #151519;
+      --elevated: #17171c;
+      --input: #141418;
+      --line: rgba(255, 255, 255, 0.07);
+      --line-strong: rgba(255, 255, 255, 0.14);
+      --ink: #f4f4f5;
+      --ink-secondary: #a1a1aa;
+      --ink-muted: #71717a;
+      --emerald: #34d399;
+      --emerald-soft: rgba(52, 211, 153, 0.11);
+      --amber: #fbbf24;
+      --amber-soft: rgba(251, 191, 36, 0.11);
+      --coral: #f87171;
+      --coral-soft: rgba(248, 113, 113, 0.11);
+      --ivory: #f4f4f5;
+      --ivory-ink: #09090b;
+      position: relative;
+      min-height: 100vh;
+      background:
+        radial-gradient(ellipse 68% 42% at 62% -6%, rgba(255, 255, 255, 0.045), transparent 65%),
+        radial-gradient(ellipse 46% 36% at 12% 102%, rgba(52, 211, 153, 0.032), transparent 62%),
+        var(--bg);
+      color: var(--ink);
+    }
+
+    /* Subtle organic surface grain for tactile depth */
+    .kestrel-grain {
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      opacity: 0.028;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 240 240' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+    }
+
+    .font-mono-num {
+      font-family: "SF Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tnum { font-variant-numeric: tabular-nums; }
+
+    /* Surface cards */
+    .v-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.038), 0 12px 32px -20px rgba(0, 0, 0, 0.65);
+      border-radius: 18px;
+      transition: border-color 180ms ease, background-color 180ms ease;
+    }
+
+    .v-card-elevated {
+      background: var(--elevated);
+      border: 1px solid var(--line-strong);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 28px 70px -20px rgba(0, 0, 0, 0.85);
+      border-radius: 22px;
+    }
+
+    .v-hairline { border-color: var(--line); }
+
+    /* Buttons with tactile interactive states */
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      background: var(--ivory);
+      color: var(--ivory-ink);
+      font-weight: 500;
+      font-size: 0.875rem;
+      border-radius: 12px;
+      padding: 0.625rem 1.05rem;
+      border: 1px solid rgba(255, 255, 255, 0.8);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), inset 0 -1px 0 rgba(0, 0, 0, 0.08);
+      cursor: pointer;
+      user-select: none;
+      transition: transform 120ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease, box-shadow 150ms ease, opacity 150ms ease;
+    }
+    .btn-primary:hover:not(:disabled) {
+      background: #ffffff;
+      transform: translateY(-1px);
+      box-shadow: 0 6px 20px -6px rgba(255, 255, 255, 0.25);
+    }
+    .btn-primary:active:not(:disabled) {
+      transform: scale(0.97) translateY(0);
+      background: #e4e4e7;
+    }
+    .btn-primary:focus-visible {
+      outline: none;
+      box-shadow: 0 0 0 2px #08080a, 0 0 0 4px rgba(244, 244, 245, 0.55);
+    }
+    .btn-primary:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      background: #17171c;
+      color: #e4e4e7;
+      font-weight: 500;
+      font-size: 0.875rem;
+      border-radius: 12px;
+      padding: 0.625rem 1rem;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      cursor: pointer;
+      user-select: none;
+      transition: transform 120ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+    }
+    .btn-secondary:hover:not(:disabled) {
+      background: #202027;
+      border-color: rgba(255, 255, 255, 0.17);
+      color: #ffffff;
+      transform: translateY(-1px);
+    }
+    .btn-secondary:active:not(:disabled) {
+      transform: scale(0.97) translateY(0);
+      background: #19191f;
+    }
+    .btn-secondary:focus-visible {
+      outline: none;
+      box-shadow: 0 0 0 2px #08080a, 0 0 0 4px rgba(244, 244, 245, 0.35);
+    }
+
+    .btn-ghost {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      background: transparent;
+      color: var(--ink-secondary);
+      font-weight: 500;
+      font-size: 0.8125rem;
+      border-radius: 10px;
+      padding: 0.45rem 0.65rem;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: background-color 140ms ease, color 140ms ease, transform 120ms ease, border-color 140ms ease;
+    }
+    .btn-ghost:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.06);
+      color: #ffffff;
+    }
+    .btn-ghost:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+    .btn-ghost:focus-visible {
+      outline: none;
+      border-color: rgba(244, 244, 245, 0.35);
+    }
+
+    .btn-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: transparent;
+      color: var(--ink-secondary);
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease, transform 120ms ease;
+    }
+    .btn-icon:hover {
+      background: rgba(255, 255, 255, 0.065);
+      color: #fafafa;
+      border-color: rgba(255, 255, 255, 0.08);
+    }
+    .btn-icon:active { transform: scale(0.93); }
+    .btn-icon:focus-visible {
+      outline: none;
+      box-shadow: 0 0 0 2px rgba(244, 244, 245, 0.4);
+    }
+
+    /* Inputs */
+    .v-input {
+      width: 100%;
+      background: var(--input);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      color: var(--ink);
+      padding: 0.68rem 0.875rem;
+      font-size: 0.875rem;
+      outline: none;
+      transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+    }
+    .v-input::placeholder { color: #52525b; }
+    .v-input:hover { border-color: rgba(255, 255, 255, 0.13); }
+    .v-input:focus {
+      background: #17171c;
+      border-color: rgba(244, 244, 245, 0.34);
+      box-shadow: 0 0 0 3px rgba(244, 244, 245, 0.06);
+    }
+
+    /* Navigation interactive states */
+    .nav-item {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      width: 100%;
+      padding: 0.625rem 0.85rem;
+      border-radius: 11px;
+      font-size: 0.875rem;
+      font-weight: 500;
+      color: var(--ink-muted);
+      background: transparent;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: color 160ms ease, background-color 160ms ease, transform 120ms ease;
+      text-align: left;
+    }
+    .nav-item:hover {
+      color: #e4e4e7;
+      background: rgba(255, 255, 255, 0.04);
+    }
+    .nav-item:active { transform: scale(0.98); }
+    .nav-item.active {
+      color: #fafafa;
+      background: rgba(255, 255, 255, 0.085);
+      border-color: rgba(255, 255, 255, 0.07);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+    .nav-item.active::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 2.5px;
+      height: 16px;
+      border-radius: 999px;
+      background: #f4f4f5;
+    }
+
+    /* Mobile bottom dock */
+    .dock-item {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.22rem;
+      padding: 0.5rem 0.35rem;
+      border-radius: 12px;
+      color: var(--ink-muted);
+      font-size: 0.75rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: color 160ms ease, background-color 160ms ease, transform 120ms ease;
+    }
+    .dock-item:active { transform: scale(0.94); }
+    .dock-item.active {
+      color: #fafafa;
+      background: rgba(255, 255, 255, 0.09);
+    }
+
+    /* Segmented controls */
+    .seg-group {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px;
+      background: #0d0d10;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      gap: 2px;
+    }
+    .seg-btn {
+      padding: 0.36rem 0.72rem;
+      border-radius: 8px;
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: var(--ink-muted);
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color 150ms ease, background-color 150ms ease, transform 120ms ease;
+    }
+    .seg-btn:hover { color: #d4d4d8; }
+    .seg-btn:active { transform: scale(0.96); }
+    .seg-btn.active {
+      color: #fafafa;
+      background: #222228;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 1px 2px rgba(0, 0, 0, 0.4);
+    }
+
+    /* Toggle Switch */
+    .v-switch {
+      position: relative;
+      width: 42px;
+      height: 24px;
+      border-radius: 999px;
+      background: #232329;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background-color 200ms ease, border-color 200ms ease;
+    }
+    .v-switch::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      background: #a1a1aa;
+      transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), background-color 200ms ease;
+    }
+    .v-switch.on {
+      background: #f4f4f5;
+      border-color: #f4f4f5;
+    }
+    .v-switch.on::after {
+      transform: translateX(18px);
+      background: #09090b;
+    }
+    .v-switch:focus-visible {
+      outline: none;
+      box-shadow: 0 0 0 2px #08080a, 0 0 0 4px rgba(244, 244, 245, 0.45);
+    }
+
+    /* Balance privacy blur */
+    .masked-val {
+      filter: blur(8px);
+      opacity: 0.65;
+      user-select: none;
+      transition: filter 220ms ease, opacity 220ms ease;
+    }
+    .unmasked-val {
+      filter: blur(0);
+      opacity: 1;
+      transition: filter 220ms ease, opacity 220ms ease;
+    }
+
+    /* Transaction row hover */
+    .tx-row {
+      display: flex;
+      align-items: center;
+      gap: 0.875rem;
+      padding: 0.875rem 1.25rem;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.045);
+      cursor: pointer;
+      transition: background-color 140ms ease;
+    }
+    .tx-row:last-child { border-bottom: none; }
+    .tx-row:hover { background: rgba(255, 255, 255, 0.028); }
+    .tx-row:active { background: rgba(255, 255, 255, 0.05); }
+
+    /* Animations */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .view-enter { animation: fadeUp 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+    @keyframes bioPulse {
+      0% { transform: scale(0.92); opacity: 0.55; }
+      70% { transform: scale(1.28); opacity: 0; }
+      100% { transform: scale(1.28); opacity: 0; }
+    }
+    .bio-ring-pulse {
+      animation: bioPulse 1.6s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+    }
+
+    @keyframes spinSlow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .bio-spin { animation: spinSlow 1.15s linear infinite; }
+
+    @keyframes scanBeam {
+      0% { transform: translateY(0); opacity: 0.15; }
+      15% { opacity: 0.9; }
+      85% { opacity: 0.9; }
+      100% { transform: translateY(196px); opacity: 0.15; }
+    }
+    .scanner-beam { animation: scanBeam 2.2s ease-in-out infinite; }
+
+    @keyframes drawerIn {
+      from { transform: translateX(100%); opacity: 0.5; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+    .drawer-enter { animation: drawerIn 260ms cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+    @keyframes modalIn {
+      from { transform: translateY(10px) scale(0.97); opacity: 0; }
+      to { transform: translateY(0) scale(1); opacity: 1; }
+    }
+    .modal-enter { animation: modalIn 210ms cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+    @keyframes shakeX {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-6px); }
+      40%, 80% { transform: translateX(6px); }
+    }
+    .shake-x { animation: shakeX 320ms ease; }
+
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.12); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.22); }
+
+    /* Blur shell when locked */
+    .vault-locked {
+      filter: blur(16px) brightness(0.45);
+      pointer-events: none;
+      user-select: none;
+      max-height: 100vh;
+      overflow: hidden;
+    }
+    .vault-unlocked {
+      filter: none;
+      transition: filter 320ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Hide number spinners */
+    input[type="number"]::-webkit-outer-spin-button,
+    input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    input[type="number"] { -moz-appearance: textfield; }
+  </style>
+</head>
+<body>
+  <div id="app" class="kestrel-app">
+    <div class="kestrel-grain"></div>
+
+    <!-- Main App Shell (blurred while biometric vault lock is active) -->
+    <div id="vault-shell" class="relative z-10 flex min-h-screen vault-locked">
+      <!-- Desktop Left Sidebar -->
+      <aside class="hidden lg:flex lg:w-[236px] lg:flex-col lg:fixed lg:inset-y-0 border-r border-white/[0.06] bg-[#0b0b0e]/95 backdrop-blur-xl px-4 py-6 justify-between">
+        <div class="space-y-8">
+          <!-- Brand -->
+          <div class="flex items-center justify-between px-1.5">
+            <div class="flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded-[10px] bg-[#f4f4f5] text-[#09090b] flex items-center justify-center shadow-sm">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 3L4.5 9.5L12 21L19.5 9.5L12 3Z"/>
+                  <path d="M4.5 9.5H19.5"/>
+                </svg>
+              </div>
+              <div>
+                <div class="text-[15px] font-semibold tracking-[-0.02em] text-[#fafafa] leading-tight">Kestrel</div>
+                <div class="text-[12px] text-[#71717a] leading-tight">Personal Vault</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Primary Nav -->
+          <nav aria-label="Main navigation" class="space-y-1">
+            <button data-nav="overview" class="nav-item active" type="button">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+              <span>Overview</span>
+            </button>
+            <button data-nav="transfer" class="nav-item" type="button">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7"/><path d="M7 7h10v10"/></svg>
+              <span>Send &amp; Receive</span>
+            </button>
+            <button data-nav="activity" class="nav-item" type="button">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>
+              <span>Activity</span>
+              <span id="sidebar-pending-badge" class="hidden ml-auto text-[12px] font-medium px-2 py-0.5 rounded-full bg-[#fbbf24]/15 text-[#fbbf24] tnum">1</span>
+            </button>
+            <button data-nav="security" class="nav-item" type="button">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+              <span>Security</span>
+            </button>
+          </nav>
+
+          <!-- Quick Network Status -->
+          <div class="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3 space-y-2">
+            <div class="flex items-center justify-between text-[12px]">
+              <span class="text-[#71717a]">Enclave</span>
+              <span class="inline-flex items-center gap-1.5 text-[#34d399] font-medium">
+                <span class="w-1.5 h-1.5 rounded-full bg-[#34d399]"></span>
+                Verified
+              </span>
+            </div>
+            <div class="flex items-center justify-between text-[12px]">
+              <span class="text-[#71717a]">Network Gas</span>
+              <span id="sidebar-gas" class="text-[#d4d4d8] font-mono-num">14 gwei</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Account & Lock -->
+        <div class="space-y-3 pt-4 border-t border-white/[0.06]">
+          <div class="flex items-center gap-2.5 px-1.5">
+            <div class="w-8 h-8 rounded-full bg-white/[0.07] border border-white/[0.09] flex items-center justify-center text-[12px] font-semibold text-[#e4e4e7]">AK</div>
+            <div class="min-w-0 flex-1">
+              <div class="text-[13px] font-medium text-[#e4e4e7] truncate">Main Vault</div>
+              <div class="text-[12px] font-mono-num text-[#71717a] truncate">0x71C7...976F</div>
+            </div>
+          </div>
+          <button id="btn-lock-sidebar" type="button" class="btn-secondary w-full !py-2 !text-[13px]">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            Lock Vault
+          </button>
+        </div>
+      </aside>
+
+      <!-- Main Column -->
+      <div class="flex-1 lg:pl-[236px] flex flex-col min-h-screen min-w-0">
+        <!-- Sticky Top Bar -->
+        <header class="sticky top-0 z-20 flex items-center justify-between gap-3 px-4 sm:px-6 lg:px-8 h-16 border-b border-white/[0.06] bg-[#08080a]/85 backdrop-blur-xl">
+          <div class="flex items-center gap-3 min-w-0">
+            <!-- Mobile Brand -->
+            <div class="flex lg:hidden items-center gap-2">
+              <div class="w-7 h-7 rounded-[8px] bg-[#f4f4f5] text-[#09090b] flex items-center justify-center">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 3L4.5 9.5L12 21L19.5 9.5L12 3Z"/>
+                  <path d="M4.5 9.5H19.5"/>
+                </svg>
+              </div>
+              <span class="font-semibold tracking-[-0.02em] text-[15px]">Kestrel</span>
+            </div>
+            <h1 id="page-title" class="hidden lg:block text-[16px] font-medium tracking-[-0.015em] text-[#fafafa] truncate">Overview</h1>
+            <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-white/[0.07] bg-white/[0.025] text-[12px] text-[#a1a1aa]">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+              Biometric Protected
+            </span>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <!-- Fiat Selector -->
+            <div class="relative">
+              <select id="fiat-select" aria-label="Display currency" class="appearance-none bg-[#121216] hover:bg-[#19191f] border border-white/[0.08] text-[#e4e4e7] text-[12px] font-medium rounded-[10px] pl-3 pr-7 py-2 cursor-pointer outline-none focus:border-white/30 transition">
+                <option value="USD">USD</option>
+                <option value="EUR">EUR</option>
+                <option value="GBP">GBP</option>
+                <option value="NGN">NGN</option>
+              </select>
+              <svg class="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[#71717a]" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+            </div>
+
+            <!-- Privacy Eye Toggle -->
+            <button id="btn-toggle-privacy" type="button" class="btn-icon" title="Toggle balance visibility" aria-label="Toggle balance visibility"></button>
+
+            <!-- Quick Swap -->
+            <button id="btn-open-swap-top" type="button" class="hidden sm:inline-flex btn-secondary !py-1.5 !px-3 !text-[12px] !rounded-[10px]">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
+              Swap
+            </button>
+
+            <!-- Lock button (mobile/tablet) -->
+            <button id="btn-lock-top" type="button" class="btn-icon lg:hidden" title="Lock Vault" aria-label="Lock Vault">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            </button>
+          </div>
+        </header>
+
+        <!-- Dynamic Main Content Container -->
+        <main id="main-content" class="flex-1 w-full max-w-[1160px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-28 lg:pb-12"></main>
+      </div>
+
+      <!-- Mobile Floating Bottom Navigation Dock -->
+      <nav aria-label="Mobile navigation" class="lg:hidden fixed bottom-3 inset-x-3 z-30 rounded-2xl border border-white/[0.1] bg-[#111114]/90 backdrop-blur-2xl shadow-2xl px-1.5 py-1.5 grid grid-cols-4 gap-1">
+        <button data-nav="overview" class="dock-item active" type="button">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+          <span>Overview</span>
+        </button>
+        <button data-nav="transfer" class="dock-item" type="button">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7"/><path d="M7 7h10v10"/></svg>
+          <span>Transfer</span>
+        </button>
+        <button data-nav="activity" class="dock-item" type="button">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>
+          <span>Activity</span>
+        </button>
+        <button data-nav="security" class="dock-item" type="button">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <span>Security</span>
+        </button>
+      </nav>
+    </div>
+
+    <!-- BIOMETRIC LOCK OVERLAY -->
+    <div id="lock-overlay" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#08080a]/72 backdrop-blur-md">
+      <div class="v-card-elevated modal-enter w-full max-w-[392px] p-7 sm:p-8 text-center">
+        <!-- Brand mark -->
+        <div class="flex items-center justify-center gap-2 mb-6">
+          <div class="w-7 h-7 rounded-[8px] bg-[#f4f4f5] text-[#09090b] flex items-center justify-center">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3L4.5 9.5L12 21L19.5 9.5L12 3Z"/>
+              <path d="M4.5 9.5H19.5"/>
+            </svg>
+          </div>
+          <span class="text-[15px] font-semibold tracking-[-0.02em] text-[#fafafa]">Kestrel Vault</span>
+        </div>
+
+        <!-- Mode: Biometric -->
+        <div id="lock-bio-panel">
+          <div class="relative mx-auto w-24 h-24 flex items-center justify-center mb-5">
+            <span id="lock-ring-pulse" class="hidden absolute inset-0 rounded-full border border-[#34d399]/50 bio-ring-pulse"></span>
+            <svg id="lock-ring-spinner" class="hidden absolute inset-0 w-24 h-24 bio-spin" viewBox="0 0 96 96">
+              <circle cx="48" cy="48" r="45" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1.5"/>
+              <circle cx="48" cy="48" r="45" fill="none" stroke="#34d399" stroke-width="2" stroke-linecap="round" stroke-dasharray="62 225"/>
+            </svg>
+            <div id="lock-icon-box" class="w-20 h-20 rounded-full border border-white/[0.11] bg-[#141418] flex items-center justify-center text-[#f4f4f5] transition-colors duration-300">
+              <!-- Face ID SVG -->
+              <svg id="lock-svg-face" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 8V6a2 2 0 0 1 2-2h2"/>
+                <path d="M16 4h2a2 2 0 0 1 2 2v2"/>
+                <path d="M20 16v2a2 2 0 0 1-2 2h-2"/>
+                <path d="M8 20H6a2 2 0 0 1-2-2v-2"/>
+                <path d="M9 9v1.5"/>
+                <path d="M15 9v1.5"/>
+                <path d="M12 9v4h-1"/>
+                <path d="M8.5 15.5c1 .9 2.2 1.35 3.5 1.35s2.5-.45 3.5-1.35"/>
+              </svg>
+              <!-- Checkmark SVG -->
+              <svg id="lock-svg-check" class="hidden" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="m5 12 5 5L20 7"/>
+              </svg>
+            </div>
+          </div>
+
+          <h2 id="lock-heading" class="text-[20px] font-semibold tracking-[-0.025em] text-[#fafafa]">Vault Locked</h2>
+          <p id="lock-subtitle" class="text-[13px] text-[#71717a] mt-1.5 leading-relaxed">Verify your identity with biometrics to access balances and sign transactions.</p>
+
+          <div class="mt-6 space-y-2.5">
+            <button id="btn-unlock-face" type="button" class="btn-primary w-full !py-3">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2"/><path d="M16 4h2a2 2 0 0 1 2 2v2"/><path d="M20 16v2a2 2 0 0 1-2 2h-2"/><path d="M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M9 10v1"/><path d="M15 10v1"/><path d="M9 15c.8.8 1.9 1.2 3 1.2s2.2-.4 3-1.2"/></svg>
+              Unlock with Face ID
+            </button>
+            <button id="btn-unlock-touch" type="button" class="btn-secondary w-full !py-2.5">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M2 12a10 10 0 0 1 18-6"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M9 6.8a6 6 0 0 1 9 5.2v2"/></svg>
+              Use Touch ID
+            </button>
+          </div>
+
+          <button id="btn-switch-pin" type="button" class="btn-ghost mt-4 !text-[12px]">Enter 6-digit Passcode</button>
+        </div>
+
+        <!-- Mode: Passcode Fallback -->
+        <div id="lock-pin-panel" class="hidden">
+          <h2 class="text-[19px] font-semibold tracking-[-0.02em] text-[#fafafa]">Enter Passcode</h2>
+          <p class="text-[12px] text-[#71717a] mt-1">Demo vault passcode: <span class="font-mono-num text-[#d4d4d8]">123456</span></p>
+          <div id="pin-dots" class="flex items-center justify-center gap-3 my-6">
+            <span class="w-3 h-3 rounded-full border border-white/25 transition-all"></span>
+            <span class="w-3 h-3 rounded-full border border-white/25 transition-all"></span>
+            <span class="w-3 h-3 rounded-full border border-white/25 transition-all"></span>
+            <span class="w-3 h-3 rounded-full border border-white/25 transition-all"></span>
+            <span class="w-3 h-3 rounded-full border border-white/25 transition-all"></span>
+            <span class="w-3 h-3 rounded-full border border-white/25 transition-all"></span>
+          </div>
+          <div class="grid grid-cols-3 gap-2.5 max-w-[244px] mx-auto" id="pin-pad"></div>
+          <button id="btn-switch-bio" type="button" class="btn-ghost mt-4 !text-[12px]">Back to Biometrics</button>
+        </div>
+
+        <div class="mt-6 pt-4 border-t border-white/[0.06] flex items-center justify-center gap-2 text-[12px] text-[#71717a]">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <span id="enclave-status-text">Secure Enclave · Simulated Biometrics</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- BIOMETRIC ACTION AUTHORIZATION MODAL (for Send / Swap / Seed Reveal) -->
+    <div id="bio-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+      <div class="v-card-elevated modal-enter w-full max-w-[400px] p-6">
+        <div class="flex items-start justify-between gap-3 mb-4">
+          <div>
+            <h3 id="bio-modal-title" class="text-[17px] font-semibold tracking-[-0.02em] text-[#fafafa]">Confirm with Biometrics</h3>
+            <p id="bio-modal-desc" class="text-[13px] text-[#71717a] mt-0.5">Authorize this cryptographic signature.</p>
+          </div>
+          <button id="bio-modal-close" type="button" class="btn-icon !w-8 !h-8" aria-label="Close">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+
+        <div id="bio-modal-summary" class="rounded-xl border border-white/[0.07] bg-[#0e0e11] p-3.5 text-[13px] space-y-2 mb-5"></div>
+
+        <div class="flex flex-col items-center py-2">
+          <div class="relative w-20 h-20 flex items-center justify-center mb-3">
+            <span id="bio-modal-pulse" class="hidden absolute inset-0 rounded-full border border-[#34d399]/50 bio-ring-pulse"></span>
+            <svg id="bio-modal-spin" class="hidden absolute inset-0 w-20 h-20 bio-spin" viewBox="0 0 80 80">
+              <circle cx="40" cy="40" r="37" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1.5"/>
+              <circle cx="40" cy="40" r="37" fill="none" stroke="#34d399" stroke-width="2" stroke-linecap="round" stroke-dasharray="52 190"/>
+            </svg>
+            <div id="bio-modal-circle" class="w-16 h-16 rounded-full border border-white/[0.12] bg-[#15151a] flex items-center justify-center text-[#f4f4f5] transition-colors">
+              <svg id="bio-modal-icon-print" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M2 12a10 10 0 0 1 18-6"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M9 6.8a6 6 0 0 1 9 5.2v2"/></svg>
+              <svg id="bio-modal-icon-ok" class="hidden" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7"/></svg>
+            </div>
+          </div>
+          <div id="bio-modal-stage" class="text-[12px] text-[#a1a1aa] h-5">Ready to sign</div>
+        </div>
+
+        <div class="mt-4 flex gap-2.5">
+          <button id="bio-modal-cancel" type="button" class="btn-secondary flex-1">Cancel</button>
+          <button id="bio-modal-confirm" type="button" class="btn-primary flex-1">Sign &amp; Confirm</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- QR SCANNER MODAL -->
+    <div id="scanner-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+      <div class="v-card-elevated modal-enter w-full max-w-[420px] p-6">
+        <div class="flex items-start justify-between mb-4">
+          <div>
+            <h3 class="text-[17px] font-semibold tracking-[-0.02em] text-[#fafafa]">Scan Payment QR</h3>
+            <p class="text-[13px] text-[#71717a] mt-0.5">Point camera at a recipient QR or select a sample payload.</p>
+          </div>
+          <button id="scanner-close" type="button" class="btn-icon !w-8 !h-8" aria-label="Close scanner">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+
+        <!-- Viewfinder -->
+        <div class="relative mx-auto w-[240px] h-[240px] rounded-2xl bg-[#09090b] border border-white/[0.1] overflow-hidden flex items-center justify-center mb-5">
+          <!-- subtle corner brackets -->
+          <span class="absolute top-4 left-4 w-7 h-7 border-t-2 border-l-2 border-[#f4f4f5] rounded-tl-md"></span>
+          <span class="absolute top-4 right-4 w-7 h-7 border-t-2 border-r-2 border-[#f4f4f5] rounded-tr-md"></span>
+          <span class="absolute bottom-4 left-4 w-7 h-7 border-b-2 border-l-2 border-[#f4f4f5] rounded-bl-md"></span>
+          <span class="absolute bottom-4 right-4 w-7 h-7 border-b-2 border-r-2 border-[#f4f4f5] rounded-br-md"></span>
+          <div class="absolute inset-x-5 top-5 h-[2px] bg-[#34d399] shadow-[0_0_12px_rgba(52,211,153,0.7)] scanner-beam"></div>
+          <div class="text-center px-6 space-y-1.5">
+            <svg class="mx-auto text-[#52525b]" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3z"/><path d="M20 14v.01"/><path d="M20 20h-3v-3"/></svg>
+            <div class="text-[12px] text-[#71717a]">Camera sandboxed — tap a sample QR below</div>
+          </div>
+        </div>
+
+        <div class="space-y-2 mb-4" id="scanner-samples"></div>
+
+        <div class="pt-3 border-t border-white/[0.06] space-y-2">
+          <label for="scanner-uri-input" class="block text-[12px] text-[#a1a1aa]">Or paste payment URI / wallet address</label>
+          <div class="flex gap-2">
+            <input id="scanner-uri-input" type="text" class="v-input font-mono-num !text-[12px]" placeholder="ethereum:0x...?value=0.25" />
+            <button id="scanner-apply-uri" type="button" class="btn-secondary !px-3.5 shrink-0 !text-[12px]">Decode</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SWAP MODAL -->
+    <div id="swap-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+      <div class="v-card-elevated modal-enter w-full max-w-[420px] p-6">
+        <div class="flex items-start justify-between mb-5">
+          <div>
+            <h3 class="text-[17px] font-semibold tracking-[-0.02em] text-[#fafafa]">Swap Assets</h3>
+            <p class="text-[13px] text-[#71717a] mt-0.5">Instant routed quote with biometric signing.</p>
+          </div>
+          <button id="swap-close" type="button" class="btn-icon !w-8 !h-8" aria-label="Close swap">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+
+        <div class="space-y-2">
+          <div class="rounded-xl border border-white/[0.07] bg-[#0e0e11] p-4 space-y-2">
+            <div class="flex items-center justify-between text-[12px] text-[#71717a]">
+              <span>You pay</span>
+              <button id="swap-max-btn" type="button" class="text-[#d4d4d8] hover:text-white cursor-pointer">Bal: <span id="swap-from-bal" class="tnum">0</span></button>
+            </div>
+            <div class="flex items-center gap-3">
+              <input id="swap-amount" type="number" step="any" min="0" value="0.5" class="bg-transparent text-[26px] font-semibold tracking-[-0.03em] text-[#fafafa] w-full outline-none tnum" placeholder="0.00" />
+              <select id="swap-from" class="bg-[#1b1b21] border border-white/[0.1] rounded-xl px-3 py-2 text-[13px] font-medium text-[#fafafa] outline-none cursor-pointer"></select>
+            </div>
+            <div id="swap-from-fiat" class="text-[12px] text-[#71717a] tnum">$0.00</div>
+          </div>
+
+          <div class="flex justify-center -my-3 relative z-10">
+            <button id="swap-flip" type="button" class="w-9 h-9 rounded-full bg-[#1e1e25] hover:bg-[#272730] border border-white/[0.12] flex items-center justify-center text-[#f4f4f5] transition active:scale-90 cursor-pointer" title="Flip tokens" aria-label="Flip tokens">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg>
+            </button>
+          </div>
+
+          <div class="rounded-xl border border-white/[0.07] bg-[#0e0e11] p-4 space-y-2">
+            <div class="flex items-center justify-between text-[12px] text-[#71717a]">
+              <span>You receive (est.)</span>
+              <span id="swap-to-bal" class="tnum">Bal: 0</span>
+            </div>
+            <div class="flex items-center gap-3">
+              <div id="swap-out-amount" class="text-[26px] font-semibold tracking-[-0.03em] text-[#34d399] w-full tnum truncate">0.00</div>
+              <select id="swap-to" class="bg-[#1b1b21] border border-white/[0.1] rounded-xl px-3 py-2 text-[13px] font-medium text-[#fafafa] outline-none cursor-pointer"></select>
+            </div>
+            <div id="swap-to-fiat" class="text-[12px] text-[#71717a] tnum">$0.00</div>
+          </div>
+        </div>
+
+        <div class="mt-4 rounded-xl border border-white/[0.06] bg-white/[0.02] p-3 text-[12px] space-y-1.5">
+          <div class="flex justify-between"><span class="text-[#71717a]">Exchange Rate</span><span id="swap-rate-label" class="text-[#d4d4d8] font-mono-num">—</span></div>
+          <div class="flex justify-between"><span class="text-[#71717a]">Protocol Fee (0.15%)</span><span id="swap-fee-label" class="text-[#d4d4d8] tnum">—</span></div>
+          <div class="flex justify-between"><span class="text-[#71717a]">Max Slippage</span><span class="text-[#d4d4d8] tnum">0.50%</span></div>
+        </div>
+
+        <button id="swap-submit" type="button" class="btn-primary w-full mt-5 !py-3">Review &amp; Sign Swap</button>
+      </div>
+    </div>
+
+    <!-- TRANSACTION DETAIL SLIDE-OVER DRAWER -->
+    <div id="tx-drawer-backdrop" class="hidden fixed inset-0 z-50 flex justify-end bg-black/65 backdrop-blur-sm">
+      <div id="tx-drawer" class="drawer-enter w-full max-w-[420px] h-full bg-[#0e0e11] border-l border-white/[0.09] flex flex-col justify-between overflow-y-auto">
+        <div id="tx-drawer-body" class="p-6"></div>
+      </div>
+    </div>
+
+    <!-- TOAST STACK -->
+    <div id="toast-container" class="fixed bottom-24 lg:bottom-6 right-4 sm:right-6 z-[60] flex flex-col gap-2 pointer-events-none max-w-[340px]"></div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      /* =====================================================================
+       * 1. ISO/IEC 18004 QR Code Generator (Byte mode, ECC Level M, V1-V8)
+       *    Produces genuine standards-compliant scannable QR matrices.
+       * ===================================================================== */
+      const QR_SPECS = [
+        null,
+        { size: 21, ec: 10, blocks: [[1, 16]], align: [], maxBytes: 14 },
+        { size: 25, ec: 16, blocks: [[1, 28]], align: [6, 18], maxBytes: 26 },
+        { size: 29, ec: 26, blocks: [[1, 44]], align: [6, 22], maxBytes: 42 },
+        { size: 33, ec: 18, blocks: [[2, 32]], align: [6, 26], maxBytes: 62 },
+        { size: 37, ec: 24, blocks: [[2, 43]], align: [6, 30], maxBytes: 84 },
+        { size: 41, ec: 16, blocks: [[4, 27]], align: [6, 34], maxBytes: 106 },
+        { size: 45, ec: 18, blocks: [[4, 31]], align: [6, 22, 38], maxBytes: 122 },
+        { size: 49, ec: 22, blocks: [[2, 38], [2, 39]], align: [6, 24, 42], maxBytes: 152 },
+      ];
+      const GF_EXP = new Uint8Array(512);
+      const GF_LOG = new Uint8Array(256);
+      (() => {
+        let x = 1;
+        for (let i = 0; i < 255; i++) {
+          GF_EXP[i] = x;
+          GF_LOG[x] = i;
+          x <<= 1;
+          if (x & 0x100) x ^= 0x11d;
+        }
+        for (let i = 255; i < 512; i++) GF_EXP[i] = GF_EXP[i - 255];
+      })();
+      const gfMul = (a, b) => (a && b ? GF_EXP[GF_LOG[a] + GF_LOG[b]] : 0);
+
+      function rsEncode(data, ecCount) {
+        let gen = [1];
+        for (let i = 0; i < ecCount; i++) {
+          const next = new Array(gen.length + 1).fill(0);
+          const root = GF_EXP[i];
+          for (let j = 0; j < gen.length; j++) {
+            next[j] ^= gen[j];
+            next[j + 1] ^= gfMul(gen[j], root);
+          }
+          gen = next;
+        }
+        const res = new Uint8Array(data.length + ecCount);
+        res.set(data, 0);
+        for (let i = 0; i < data.length; i++) {
+          const coef = res[i];
+          if (coef !== 0) {
+            for (let j = 1; j < gen.length; j++) res[i + j] ^= gfMul(gen[j], coef);
+          }
+        }
+        return res.slice(data.length);
+      }
+
+      function encodeFormatInfo(eccBits, mask) {
+        const data = (eccBits << 3) | mask;
+        let d = data << 10;
+        for (let i = 14; i >= 10; i--) if ((d >> i) & 1) d ^= 0x537 << (i - 10);
+        return ((data << 10) | d) ^ 0x5412;
+      }
+
+      function encodeVersionInfo(version) {
+        let d = version << 12;
+        for (let i = 17; i >= 12; i--) if ((d >> i) & 1) d ^= 0x1f25 << (i - 12);
+        return (version << 12) | d;
+      }
+
+      function buildQRMatrix(text) {
+        const bytes = new TextEncoder().encode(text);
+        let version = 1;
+        while (version < QR_SPECS.length && bytes.length > QR_SPECS[version].maxBytes) version++;
+        if (version >= QR_SPECS.length) return buildQRMatrix(text.slice(0, 150));
+        const spec = QR_SPECS[version];
+        const totalData = spec.blocks.reduce((sum, [n, d]) => sum + n * d, 0);
+        const bits = [];
+        const push = (v, n) => { for (let i = n - 1; i >= 0; i--) bits.push((v >> i) & 1); };
+        push(0b0100, 4);
+        push(bytes.length, 8);
+        for (const b of bytes) push(b, 8);
+        const maxBits = totalData * 8;
+        for (let i = 0; i < 4 && bits.length < maxBits; i++) bits.push(0);
+        while (bits.length % 8 !== 0) bits.push(0);
+        const dataBytes = [];
+        for (let i = 0; i < bits.length; i += 8) {
+          let v = 0;
+          for (let j = 0; j < 8; j++) v = (v << 1) | bits[i + j];
+          dataBytes.push(v);
+        }
+        let toggle = true;
+        while (dataBytes.length < totalData) { dataBytes.push(toggle ? 0xec : 0x11); toggle = !toggle; }
+
+        const dBlocks = [], eBlocks = [];
+        let off = 0;
+        for (const [count, sz] of spec.blocks) {
+          for (let i = 0; i < count; i++) {
+            const blk = Uint8Array.from(dataBytes.slice(off, off + sz));
+            off += sz;
+            dBlocks.push(blk);
+            eBlocks.push(rsEncode(blk, spec.ec));
+          }
+        }
+        const cw = [];
+        const maxLen = Math.max(...dBlocks.map(b => b.length));
+        for (let i = 0; i < maxLen; i++) for (const b of dBlocks) if (i < b.length) cw.push(b[i]);
+        for (let i = 0; i < spec.ec; i++) for (const b of eBlocks) cw.push(b[i]);
+
+        const size = spec.size;
+        const grid = Array.from({ length: size }, () => new Int8Array(size).fill(-1));
+        const resv = Array.from({ length: size }, () => new Uint8Array(size));
+        const set = (r, c, v) => { grid[r][c] = v ? 1 : 0; resv[r][c] = 1; };
+        const finder = (r0, c0) => {
+          for (let r = -1; r <= 7; r++) for (let c = -1; c <= 7; c++) {
+            const rr = r0 + r, cc = c0 + c;
+            if (rr < 0 || rr >= size || cc < 0 || cc >= size) continue;
+            const out = r >= 0 && r <= 6 && c >= 0 && c <= 6;
+            const bdr = r === 0 || r === 6 || c === 0 || c === 6;
+            const inn = r >= 2 && r <= 4 && c >= 2 && c <= 4;
+            set(rr, cc, out && (bdr || inn));
+          }
+        };
+        finder(0, 0); finder(0, size - 7); finder(size - 7, 0);
+        for (const r of spec.align) for (const c of spec.align) {
+          if (resv[r][c]) continue;
+          for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) set(r + dr, c + dc, Math.max(Math.abs(dr), Math.abs(dc)) !== 1);
+        }
+        for (let i = 8; i < size - 8; i++) {
+          if (!resv[6][i]) set(6, i, i % 2 === 0);
+          if (!resv[i][6]) set(i, 6, i % 2 === 0);
+        }
+        set(4 * version + 9, 8, true);
+        for (let i = 0; i <= 8; i++) { if (!resv[8][i]) set(8, i, false); if (!resv[i][8]) set(i, 8, false); }
+        for (let i = 0; i < 8; i++) set(8, size - 1 - i, false);
+        for (let i = 0; i < 7; i++) set(size - 1 - i, 8, false);
+        if (version >= 7) {
+          const vi = encodeVersionInfo(version);
+          for (let i = 0; i < 18; i++) {
+            const bit = (vi >> i) & 1, a = Math.floor(i / 3), b = i % 3;
+            set(a, size - 11 + b, bit); set(size - 11 + b, a, bit);
+          }
+        }
+        const dBits = [];
+        for (const x of cw) for (let i = 7; i >= 0; i--) dBits.push((x >> i) & 1);
+        let bi = 0, up = true;
+        for (let c = size - 1; c > 0; c -= 2) {
+          if (c === 6) c--;
+          for (let s = 0; s < size; s++) {
+            const r = up ? size - 1 - s : s;
+            for (const cc of [c, c - 1]) if (!resv[r][cc]) grid[r][cc] = bi < dBits.length ? dBits[bi++] : 0;
+          }
+          up = !up;
+        }
+        const masks = [
+          (r, c) => (r + c) % 2 === 0,
+          (r, c) => r % 2 === 0,
+          (r, c) => c % 3 === 0,
+          (r, c) => (r + c) % 3 === 0,
+          (r, c) => (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0,
+          (r, c) => ((r * c) % 2) + ((r * c) % 3) === 0,
+          (r, c) => (((r * c) % 2) + ((r * c) % 3)) % 2 === 0,
+          (r, c) => (((r + c) % 2) + ((r * c) % 3)) % 2 === 0,
+        ];
+        let best = null, bestScore = Infinity;
+        for (let mid = 0; mid < 8; mid++) {
+          const fn = masks[mid];
+          const m = grid.map((row, r) => row.map((v, c) => (resv[r][c] ? v : v ^ (fn(r, c) ? 1 : 0))));
+          const f = encodeFormatInfo(0b00, mid);
+          for (let i = 0; i <= 5; i++) m[8][i] = (f >> (14 - i)) & 1;
+          m[8][7] = (f >> 8) & 1; m[8][8] = (f >> 7) & 1; m[7][8] = (f >> 6) & 1;
+          for (let i = 0; i <= 5; i++) m[5 - i][8] = (f >> (5 - i)) & 1;
+          for (let i = 0; i < 8; i++) m[8][size - 1 - i] = (f >> i) & 1;
+          for (let i = 0; i < 7; i++) m[size - 1 - i][8] = (f >> (14 - i)) & 1;
+
+          let sc = 0, dark = 0;
+          for (let r = 0; r < size; r++) {
+            let run = 1;
+            for (let c = 0; c < size; c++) {
+              dark += m[r][c];
+              if (c > 0) { if (m[r][c] === m[r][c - 1]) run++; else { if (run >= 5) sc += run - 2; run = 1; } }
+              if (r < size - 1 && c < size - 1) {
+                const v = m[r][c];
+                if (v === m[r][c + 1] && v === m[r + 1][c] && v === m[r + 1][c + 1]) sc += 3;
+              }
+            }
+            if (run >= 5) sc += run - 2;
+          }
+          for (let c = 0; c < size; c++) {
+            let run = 1;
+            for (let r = 1; r < size; r++) {
+              if (m[r][c] === m[r - 1][c]) run++; else { if (run >= 5) sc += run - 2; run = 1; }
+            }
+            if (run >= 5) sc += run - 2;
+          }
+          sc += Math.floor(Math.abs((dark * 100) / (size * size) - 50) / 5) * 10;
+          if (sc < bestScore) { bestScore = sc; best = m; }
+        }
+        return { version, size, modules: best };
+      }
+
+      function renderQRSvg(text, px = 192) {
+        const { size, modules } = buildQRMatrix(text);
+        const quiet = 4;
+        const total = size + quiet * 2;
+        let paths = '';
+        for (let r = 0; r < size; r++) {
+          for (let c = 0; c < size; c++) {
+            if (modules[r][c]) {
+              const x = c + quiet, y = r + quiet;
+              paths += `M${x},${y}h1v1h-1z`;
+            }
+          }
+        }
+        return `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 ${total} ${total}" shape-rendering="crispEdges" role="img" aria-label="QR code for payment address" class="block w-full h-full">
+          <rect width="${total}" height="${total}" fill="#f4f4f5"/>
+          <path d="${paths}" fill="#09090b"/>
+        </svg>`;
+      }
+
+      function downloadQRPng(text, filename) {
+        const { size, modules } = buildQRMatrix(text);
+        const quiet = 4;
+        const scale = 12;
+        const dim = (size + quiet * 2) * scale;
+        const canvas = document.createElement('canvas');
+        canvas.width = dim;
+        canvas.height = dim;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#f4f4f5';
+        ctx.fillRect(0, 0, dim, dim);
+        ctx.fillStyle = '#09090b';
+        for (let r = 0; r < size; r++) {
+          for (let c = 0; c < size; c++) {
+            if (modules[r][c]) ctx.fillRect((c + quiet) * scale, (r + quiet) * scale, scale, scale);
+          }
+        }
+        const a = document.createElement('a');
+        a.href = canvas.toDataURL('image/png');
+        a.download = filename;
+        a.click();
+      }
+
+      /* =====================================================================
+       * 2. State, Assets, Historical Curves & Seed Transactions
+       * ===================================================================== */
+      const FIAT_RATES = {
+        USD: { symbol: '$', rate: 1, locale: 'en-US' },
+        EUR: { symbol: '€', rate: 0.92, locale: 'en-IE' },
+        GBP: { symbol: '£', rate: 0.79, locale: 'en-GB' },
+        NGN: { symbol: '₦', rate: 1580, locale: 'en-NG' },
+      };
+
+      const TOKEN_LOGOS = {
+        ETH: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M12 2.5L5.8 12.2L12 15.8L18.2 12.2L12 2.5Z" fill="#e4e4e7"/><path d="M12 17.2L5.8 13.6L12 21.5L18.2 13.6L12 17.2Z" fill="#a1a1aa"/></svg>`,
+        BTC: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M9.5 6.5h4.2a2.4 2.4 0 0 1 0 4.8H9.5m0-4.8v11m0-11h-2m2 4.8h4.9a2.6 2.6 0 0 1 0 5.2H9.5m0 1h-2m4-13v2m2.5-2v2m-2.5 11v2m2.5-2v2" stroke="#f59e0b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+        SOL: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M6 8h12l-2-2.5H4L6 8ZM4 12.5h12l2-2.5H6l-2 2.5ZM6 18.5h12L16 16H4l2 2.5Z" fill="#2dd4bf"/></svg>`,
+        USDC: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="#60a5fa" stroke-width="1.7"/><path d="M14.3 9.7c-.2-.9-1-1.4-2.2-1.4-1.3 0-2.1.6-2.1 1.5 0 .9.7 1.3 2.1 1.6 1.5.3 2.4.8 2.4 2 0 1.2-.9 2-2.4 2-1.4 0-2.3-.6-2.5-1.6M12 6.8v10.4" stroke="#93c5fd" stroke-width="1.6" stroke-linecap="round"/></svg>`,
+      };
+
+      const ASSETS = {
+        BTC: {
+          symbol: 'BTC', name: 'Bitcoin', price: 96420.50, change24h: 3.18, balance: 0.4285,
+          address: 'bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh',
+          networks: ['Bitcoin Mainnet', 'Lightning'],
+          uriPrefix: 'bitcoin', feeUnit: 'BTC', fees: { slow: 0.000018, standard: 0.000032, priority: 0.000064 },
+        },
+        ETH: {
+          symbol: 'ETH', name: 'Ethereum', price: 3482.15, change24h: 2.74, balance: 5.842,
+          address: '0x71C7656EC7ab88b098defB751B7401B5f6d8976F',
+          networks: ['Ethereum Mainnet', 'Base', 'Arbitrum One'],
+          uriPrefix: 'ethereum', feeUnit: 'ETH', fees: { slow: 0.00042, standard: 0.00078, priority: 0.00145 },
+        },
+        SOL: {
+          symbol: 'SOL', name: 'Solana', price: 214.80, change24h: 5.42, balance: 48.25,
+          address: '7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU',
+          networks: ['Solana Mainnet'],
+          uriPrefix: 'solana', feeUnit: 'SOL', fees: { slow: 0.000005, standard: 0.000015, priority: 0.00008 },
+        },
+        USDC: {
+          symbol: 'USDC', name: 'USD Coin', price: 1.00, change24h: 0.01, balance: 11240.50,
+          address: '0x71C7656EC7ab88b098defB751B7401B5f6d8976F',
+          networks: ['Base', 'Ethereum Mainnet', 'Arbitrum One', 'Solana'],
+          uriPrefix: 'ethereum', feeUnit: 'ETH', fees: { slow: 0.00004, standard: 0.00012, priority: 0.00028 },
+        },
+      };
+
+      const CHART_SERIES = {
+        '24H': {
+          labels: ['00:00', '02:00', '04:00', '06:00', '08:00', '10:00', '12:00', '14:00', '16:00', '18:00', '20:00', '22:00', 'Now'],
+          multipliers: [0.971, 0.968, 0.974, 0.972, 0.979, 0.985, 0.981, 0.988, 0.992, 0.989, 0.995, 0.998, 1.0],
+        },
+        '7D': {
+          labels: ['Mon', 'Tue AM', 'Tue PM', 'Wed', 'Thu AM', 'Thu PM', 'Fri', 'Sat AM', 'Sat PM', 'Sun AM', 'Sun PM', 'Mon', 'Today'],
+          multipliers: [0.912, 0.925, 0.919, 0.934, 0.946, 0.939, 0.958, 0.966, 0.961, 0.974, 0.985, 0.992, 1.0],
+        },
+        '1M': {
+          labels: ['Nov 23', 'Nov 26', 'Nov 29', 'Dec 2', 'Dec 5', 'Dec 8', 'Dec 11', 'Dec 14', 'Dec 16', 'Dec 18', 'Dec 20', 'Dec 21', 'Dec 22'],
+          multipliers: [0.832, 0.858, 0.844, 0.871, 0.892, 0.884, 0.915, 0.931, 0.924, 0.948, 0.972, 0.986, 1.0],
+        },
+        '1Y': {
+          labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Now'],
+          multipliers: [0.492, 0.548, 0.625, 0.589, 0.642, 0.618, 0.684, 0.662, 0.728, 0.812, 0.905, 0.974, 1.0],
+        },
+        'ALL': {
+          labels: ['2021', 'Q3 21', '2022', 'Q3 22', '2023', 'Q3 23', '2024', 'Q3 24', '2025', 'Q2 25', 'Q1 26', 'Q3 26', 'Now'],
+          multipliers: [0.21, 0.34, 0.25, 0.29, 0.38, 0.44, 0.57, 0.62, 0.71, 0.78, 0.86, 0.94, 1.0],
+        },
+      };
+
+      const DEMO_SEED_PHRASE = ['harbor', 'velvet', 'anchor', 'quartz', 'timber', 'signal', 'meadow', 'canvas', 'oracle', 'bronze', 'cipher', 'cobalt'];
+
+      const state = {
+        locked: true,
+        activeView: 'overview', // overview | transfer | activity | security
+        fiat: 'USD',
+        privacyHidden: false,
+        timeframe: '7D',
+        quickMode: 'receive', // receive | send
+        receiveToken: 'ETH',
+        receiveNetwork: 'Ethereum Mainnet',
+        receiveAmount: '',
+        receiveMemo: '',
+        sendToken: 'ETH',
+        sendNetwork: 'Ethereum Mainnet',
+        sendTo: '',
+        sendAmount: '',
+        sendFeeTier: 'standard',
+        activityFilter: 'all', // all | receive | send | swap | pending
+        activityToken: 'ALL',
+        activitySearch: '',
+        pinBuffer: '',
+        seedRevealed: false,
+        seedCountdown: 0,
+        security: {
+          faceIdUnlock: true,
+          touchIdFallback: true,
+          signBiometrics: true,
+          hideOnLock: true,
+          strictWhitelist: false,
+          autoLockMinutes: '5',
+        },
+        contacts: [
+          { name: 'Adaeze Okonkwo', tag: 'adaeze.eth', address: '0x94B2e8C17f6a4021cE39A89f1135D4b6327dA02F', token: 'ETH' },
+          { name: 'Ledger Cold', tag: 'Hardware Vault', address: 'bc1q9f8a7s6d5f4g3h2j1k0l9p8o7i6u5y4t3r2e1w', token: 'BTC' },
+          { name: 'Tunde Bello', tag: 'tunde.sol', address: '9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM', token: 'SOL' },
+          { name: 'Kestrel Treasury', tag: 'Base Multisig', address: '0x3F5CE5FBFe3E9af3971dD833D26bA9b5C936f0bE', token: 'USDC' },
+        ],
+        sessions: [
+          { id: 's1', device: 'MacBook Pro 16" · macOS', location: 'Lagos, NG', lastActive: 'Active now', current: true },
+          { id: 's2', device: 'iPhone 16 Pro · Face ID', location: 'Lagos, NG', lastActive: '18 mins ago', current: false },
+          { id: 's3', device: 'iPad Air · Safari', location: 'Abuja, NG', lastActive: '3 days ago', current: false },
+        ],
+        transactions: [
+          {
+            id: 'tx-1008', type: 'receive', status: 'confirmed', token: 'ETH', amount: 1.25, usdValue: 4352.69,
+            counterparty: 'adaeze.eth', address: '0x94B2e8C17f6a4021cE39A89f1135D4b6327dA02F',
+            network: 'Ethereum Mainnet', fee: 0.00062, feeUsd: 2.16, timestamp: Date.now() - 1000 * 60 * 32,
+            hash: '0x9f2a8c4e1b7d60a3f5c8e2b4d9a1c7f3e6b0a2d8c4f1e7b9a3d5c2f8e1a4b6c9',
+            block: 21492814, confirmations: 32, maxConfirmations: 12, memo: 'Q4 Advisory Settlement',
+          },
+          {
+            id: 'tx-1007', type: 'send', status: 'pending', token: 'USDC', amount: 1850.00, usdValue: 1850.00,
+            counterparty: 'Kestrel Treasury', address: '0x3F5CE5FBFe3E9af3971dD833D26bA9b5C936f0bE',
+            network: 'Base', fee: 0.00004, feeUsd: 0.14, timestamp: Date.now() - 1000 * 60 * 4,
+            hash: '0x4b7e2d1a9c8f3056e2d4b7a1c9f8e3d2b5a4c7f1e8d9a2b3c6f5e4d1a8b7c2e0',
+            block: 23810422, confirmations: 5, maxConfirmations: 12, memo: 'Cloud Infrastructure Invoice #408',
+          },
+          {
+            id: 'tx-1006', type: 'swap', status: 'confirmed', token: 'SOL', toToken: 'USDC', amount: 14.5, toAmount: 3114.60, usdValue: 3114.60,
+            counterparty: 'Jupiter Router v6', address: 'JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4',
+            network: 'Solana Mainnet', fee: 0.000012, feeUsd: 0.003, timestamp: Date.now() - 1000 * 60 * 60 * 5,
+            hash: '5xK9mN2pQ8rS4tU6vW1xY3zA7bC9dE2fG5hJ8kL1mN4pQ7rS0tU3vW6xY9zA2bC5',
+            block: 309481205, confirmations: 64, maxConfirmations: 32, memo: 'Rebalance profit lock',
+          },
+          {
+            id: 'tx-1005', type: 'receive', status: 'confirmed', token: 'BTC', amount: 0.085, usdValue: 8195.74,
+            counterparty: 'Kraken Institutional', address: 'bc1q7m8n9p0q2r3s4t5u6v7w8x9y0z1a2b3c4d5e6f',
+            network: 'Bitcoin Mainnet', fee: 0.000028, feeUsd: 2.70, timestamp: Date.now() - 1000 * 60 * 60 * 26,
+            hash: '8c4e1b7d60a3f5c8e2b4d9a1c7f3e6b0a2d8c4f1e7b9a3d5c2f8e1a4b6c99f2a',
+            block: 876419, confirmations: 148, maxConfirmations: 6, memo: 'Cold storage transfer',
+          },
+          {
+            id: 'tx-1004', type: 'send', status: 'confirmed', token: 'ETH', amount: 0.42, usdValue: 1462.50,
+            counterparty: '0x28c6...1d60', address: '0x28C6c06298d514Db089934071355E5743bf21d60',
+            network: 'Arbitrum One', fee: 0.00008, feeUsd: 0.28, timestamp: Date.now() - 1000 * 60 * 60 * 44,
+            hash: '0x7c1f9e3b5a2d8046c1e7f9b3a5d2e8c4f0a1b6d3e5c7f9a2b4d6e8c0f1a3b5d7',
+            block: 289401512, confirmations: 240, maxConfirmations: 12, memo: 'Design retainer milestone 2',
+          },
+          {
+            id: 'tx-1003', type: 'receive', status: 'confirmed', token: 'USDC', amount: 6400.00, usdValue: 6400.00,
+            counterparty: 'Stripe Crypto Payout', address: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48',
+            network: 'Base', fee: 0.00002, feeUsd: 0.07, timestamp: Date.now() - 1000 * 60 * 60 * 78,
+            hash: '0x2d4b7a1c9f8e3056e4b7e2d1a9c8f3d2b5a4c7f1e8d9a2b3c6f5e4d1a8b7c9e1',
+            block: 23592011, confirmations: 480, maxConfirmations: 12, memo: 'December payout batch',
+          },
+          {
+            id: 'tx-1002', type: 'send', status: 'failed', token: 'ETH', amount: 0.85, usdValue: 2959.83,
+            counterparty: 'Uniswap v3 Router', address: '0x68b3465833fb72A70ecDF485E0e4C7bD8665Fc45',
+            network: 'Ethereum Mainnet', fee: 0.00031, feeUsd: 1.08, timestamp: Date.now() - 1000 * 60 * 60 * 112,
+            hash: '0x6f5e4d1a8b7c2e04b7e2d1a9c8f3056e2d4b7a1c9f8e3d2b5a4c7f1e8d9a2b3c',
+            block: 21469102, confirmations: 0, maxConfirmations: 12, memo: 'Slippage exceeded (reverted)',
+          },
+          {
+            id: 'tx-1001', type: 'receive', status: 'confirmed', token: 'SOL', amount: 30.0, usdValue: 6444.00,
+            counterparty: 'tunde.sol', address: '9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM',
+            network: 'Solana Mainnet', fee: 0.000005, feeUsd: 0.001, timestamp: Date.now() - 1000 * 60 * 60 * 168,
+            hash: '3zA7bC9dE2fG5hJ8kL1mN4pQ7rS0tU3vW6xY9zA2bC55xK9mN2pQ8rS4tU6vW1xY',
+            block: 307119044, confirmations: 512, maxConfirmations: 32, memo: 'Validator yield distribution',
+          },
+        ],
+      };
+
+      /* =====================================================================
+       * 3. Formatting Helpers & Utilities
+       * ===================================================================== */
+      const $ = (sel) => document.querySelector(sel);
+      const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+
+      function totalUsdBalance() {
+        return Object.values(ASSETS).reduce((sum, a) => sum + a.balance * a.price, 0);
+      }
+
+      function formatFiat(usd, opts = {}) {
+        const { symbol, rate, locale } = FIAT_RATES[state.fiat];
+        const val = usd * rate;
+        const decimals = opts.decimals ?? (state.fiat === 'NGN' ? 0 : 2);
+        const abs = Math.abs(val);
+        const str = abs.toLocaleString(locale, { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+        return `${val < 0 ? '-' : ''}${symbol}${str}`;
+      }
+
+      function formatFiatSplit(usd) {
+        const { symbol, rate, locale } = FIAT_RATES[state.fiat];
+        const val = usd * rate;
+        const decimals = state.fiat === 'NGN' ? 0 : 2;
+        const formatted = Math.abs(val).toLocaleString(locale, { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+        const [intPart, decPart] = formatted.split('.');
+        return { symbol, intPart, decPart: decPart ? '.' + decPart : '' };
+      }
+
+      function formatToken(amount, sym) {
+        const max = sym === 'USDC' ? 2 : sym === 'BTC' ? 5 : 4;
+        return Number(amount).toLocaleString('en-US', { minimumFractionDigits: sym === 'USDC' ? 2 : 0, maximumFractionDigits: max });
+      }
+
+      function shortAddr(addr) {
+        if (!addr || addr.length <= 14) return addr || '';
+        return `${addr.slice(0, 6)}...${addr.slice(-4)}`;
+      }
+
+      function timeAgo(ts) {
+        const sec = Math.floor((Date.now() - ts) / 1000);
+        if (sec < 60) return 'Just now';
+        const min = Math.floor(sec / 60);
+        if (min < 60) return `${min}m ago`;
+        const hr = Math.floor(min / 60);
+        if (hr < 24) return `${hr}h ago`;
+        const d = Math.floor(hr / 24);
+        if (d === 1) return 'Yesterday';
+        if (d < 7) return `${d}d ago`;
+        return new Date(ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      }
+
+      function dateGroupLabel(ts) {
+        const d = new Date(ts);
+        const today = new Date();
+        const diffDays = Math.floor((new Date(today.toDateString()) - new Date(d.toDateString())) / 86400000);
+        if (diffDays <= 0) return 'Today';
+        if (diffDays === 1) return 'Yesterday';
+        if (diffDays < 7) return 'Earlier this week';
+        return d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+      }
+
+      function buildPaymentUri(symbol, address, amount, memo) {
+        const asset = ASSETS[symbol];
+        const params = [];
+        if (amount && Number(amount) > 0) {
+          if (symbol === 'ETH') {
+            params.push(`value=${amount}`);
+          } else {
+            params.push(`amount=${amount}`);
+          }
+        }
+        if (memo && memo.trim()) params.push(`label=${encodeURIComponent(memo.trim().slice(0, 28))}`);
+        const qs = params.length ? `?${params.join('&')}` : '';
+        return `${asset.uriPrefix}:${address}${qs}`;
+      }
+
+      function showToast(message, tone = 'neutral') {
+        const stack = $('#toast-container');
+        const el = document.createElement('div');
+        const dot = tone === 'success' ? 'bg-[#34d399]' : tone === 'warning' ? 'bg-[#fbbf24]' : tone === 'error' ? 'bg-[#f87171]' : 'bg-[#f4f4f5]';
+        el.className = 'pointer-events-auto modal-enter flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border border-white/[0.12] bg-[#16161b]/95 backdrop-blur-xl shadow-2xl text-[13px] text-[#f4f4f5]';
+        el.innerHTML = `<span class="w-2 h-2 rounded-full ${dot} shrink-0"></span><span class="leading-snug">${escapeHtml(message)}</span>`;
+        stack.appendChild(el);
+        setTimeout(() => {
+          el.style.transition = 'opacity 200ms ease, transform 200ms ease';
+          el.style.opacity = '0';
+          el.style.transform = 'translateY(-6px)';
+          setTimeout(() => el.remove(), 220);
+        }, 2900);
+      }
+
+      function escapeHtml(str) {
+        return String(str).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      }
+
+      async function copyText(text, label = 'Copied to clipboard') {
+        try {
+          await navigator.clipboard.writeText(text);
+        } catch {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          ta.remove();
+        }
+        showToast(label, 'success');
+      }
+
+      function randomHash(sym) {
+        const hex = '0123456789abcdef';
+        const b58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+        if (sym === 'SOL') {
+          let s = '';
+          for (let i = 0; i < 64; i++) s += b58[Math.floor(Math.random() * b58.length)];
+          return s;
+        }
+        let s = sym === 'BTC' ? '' : '0x';
+        for (let i = 0; i < 64; i++) s += hex[Math.floor(Math.random() * 16)];
+        return s;
+      }
+
+      function updatePrivacyIcon() {
+        const btn = $('#btn-toggle-privacy');
+        if (!btn) return;
+        btn.innerHTML = state.privacyHidden
+          ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>`
+          : `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>`;
+      }
+
+      function updatePendingBadges() {
+        const pendingCount = state.transactions.filter(t => t.status === 'pending').length;
+        const badge = $('#sidebar-pending-badge');
+        if (badge) {
+          badge.textContent = String(pendingCount);
+          badge.classList.toggle('hidden', pendingCount === 0);
+        }
+      }
+
+      /* =====================================================================
+       * 4. Biometric Lock & Action Signing Gate
+       * ===================================================================== */
+      let bioBusy = false;
+
+      function probeWebAuthnSupport() {
+        if (window.PublicKeyCredential && typeof PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable === 'function') {
+          PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()
+            .then((avail) => {
+              const el = $('#enclave-status-text');
+              if (el) el.textContent = avail ? 'Secure Enclave · Hardware Ready' : 'Secure Enclave · Simulated Biometrics';
+            })
+            .catch(() => {});
+        }
+      }
+
+      function lockVault() {
+        state.locked = true;
+        state.pinBuffer = '';
+        $('#lock-overlay').classList.remove('hidden');
+        $('#vault-shell').classList.add('vault-locked');
+        $('#vault-shell').classList.remove('vault-unlocked');
+        $('#lock-bio-panel').classList.remove('hidden');
+        $('#lock-pin-panel').classList.add('hidden');
+        $('#lock-svg-face').classList.remove('hidden');
+        $('#lock-svg-check').classList.add('hidden');
+        $('#lock-ring-pulse').classList.add('hidden');
+        $('#lock-ring-spinner').classList.add('hidden');
+        $('#lock-icon-box').style.borderColor = 'rgba(255,255,255,0.11)';
+        $('#lock-heading').textContent = 'Vault Locked';
+        $('#lock-subtitle').textContent = 'Verify your identity with biometrics to access balances and sign transactions.';
+        renderPinDots();
+      }
+
+      function unlockVaultWithBiometric(methodLabel) {
+        if (bioBusy) return;
+        bioBusy = true;
+        const pulse = $('#lock-ring-pulse');
+        const spin = $('#lock-ring-spinner');
+        const heading = $('#lock-heading');
+        const sub = $('#lock-subtitle');
+        const box = $('#lock-icon-box');
+
+        pulse.classList.remove('hidden');
+        spin.classList.remove('hidden');
+        heading.textContent = `Scanning ${methodLabel}…`;
+        sub.textContent = 'Validating biometric proof against local enclave.';
+        box.style.borderColor = 'rgba(52, 211, 153, 0.45)';
+
+        setTimeout(() => {
+          sub.textContent = 'Decrypting vault session keys…';
+        }, 520);
+
+        setTimeout(() => {
+          spin.classList.add('hidden');
+          pulse.classList.add('hidden');
+          $('#lock-svg-face').classList.add('hidden');
+          $('#lock-svg-check').classList.remove('hidden');
+          box.style.backgroundColor = 'rgba(52, 211, 153, 0.12)';
+          box.style.borderColor = 'rgba(52, 211, 153, 0.55)';
+          heading.textContent = 'Authenticated';
+          sub.textContent = 'Welcome back to Kestrel Vault.';
+
+          setTimeout(() => {
+            state.locked = false;
+            bioBusy = false;
+            $('#lock-overlay').classList.add('hidden');
+            $('#vault-shell').classList.remove('vault-locked');
+            $('#vault-shell').classList.add('vault-unlocked');
+            box.style.backgroundColor = '#141418';
+            renderView();
+            showToast(`Unlocked with ${methodLabel}`, 'success');
+          }, 360);
+        }, 1050);
+      }
+
+      function buildPinPad() {
+        const pad = $('#pin-pad');
+        const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'];
+        pad.innerHTML = keys.map((k) => {
+          if (k === '') return `<div></div>`;
+          if (k === 'del') {
+            return `<button type="button" data-pin="del" class="h-12 rounded-xl bg-transparent hover:bg-white/[0.06] text-[#a1a1aa] flex items-center justify-center cursor-pointer active:scale-95 transition" aria-label="Delete digit">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/><line x1="18" x2="12" y1="9" y2="15"/><line x1="12" x2="18" y1="9" y2="15"/></svg>
+            </button>`;
+          }
+          return `<button type="button" data-pin="${k}" class="h-12 rounded-xl bg-[#18181d] hover:bg-[#222229] border border-white/[0.07] text-[16px] font-medium text-[#fafafa] tnum cursor-pointer active:scale-95 transition">${k}</button>`;
+        }).join('');
+        pad.addEventListener('click', (e) => {
+          const btn = e.target.closest('button[data-pin]');
+          if (!btn) return;
+          const v = btn.dataset.pin;
+          if (v === 'del') {
+            state.pinBuffer = state.pinBuffer.slice(0, -1);
+          } else if (state.pinBuffer.length < 6) {
+            state.pinBuffer += v;
+          }
+          renderPinDots();
+          if (state.pinBuffer.length === 6) {
+            if (state.pinBuffer === '123456') {
+              setTimeout(() => {
+                state.locked = false;
+                state.pinBuffer = '';
+                $('#lock-overlay').classList.add('hidden');
+                $('#vault-shell').classList.remove('vault-locked');
+                $('#vault-shell').classList.add('vault-unlocked');
+                renderView();
+                showToast('Vault unlocked with passcode', 'success');
+              }, 160);
+            } else {
+              const dots = $('#pin-dots');
+              dots.classList.add('shake-x');
+              showToast('Incorrect passcode (try 123456)', 'error');
+              setTimeout(() => {
+                dots.classList.remove('shake-x');
+                state.pinBuffer = '';
+                renderPinDots();
+              }, 380);
+            }
+          }
+        });
+      }
+
+      function renderPinDots() {
+        const dots = $$('#pin-dots span');
+        dots.forEach((dot, i) => {
+          if (i < state.pinBuffer.length) {
+            dot.style.backgroundColor = '#f4f4f5';
+            dot.style.borderColor = '#f4f4f5';
+            dot.style.transform = 'scale(1.15)';
+          } else {
+            dot.style.backgroundColor = 'transparent';
+            dot.style.borderColor = 'rgba(255,255,255,0.25)';
+            dot.style.transform = 'scale(1)';
+          }
+        });
+      }
+
+      // Reusable Biometric Signing Modal
+      let pendingBioCallback = null;
+      function requestBiometricSignature({ title, description, summaryRows, confirmLabel = 'Sign & Confirm', onAuthorized }) {
+        if (!state.security.signBiometrics) {
+          onAuthorized();
+          return;
+        }
+        pendingBioCallback = onAuthorized;
+        $('#bio-modal-title').textContent = title;
+        $('#bio-modal-desc').textContent = description;
+        $('#bio-modal-confirm').textContent = confirmLabel;
+        $('#bio-modal-confirm').disabled = false;
+        $('#bio-modal-cancel').disabled = false;
+        $('#bio-modal-stage').textContent = 'Ready to sign with biometric enclave';
+        $('#bio-modal-pulse').classList.add('hidden');
+        $('#bio-modal-spin').classList.add('hidden');
+        $('#bio-modal-icon-print').classList.remove('hidden');
+        $('#bio-modal-icon-ok').classList.add('hidden');
+        $('#bio-modal-circle').style.backgroundColor = '#15151a';
+        $('#bio-modal-circle').style.borderColor = 'rgba(255,255,255,0.12)';
+        $('#bio-modal-summary').innerHTML = summaryRows.map(([k, v, cls]) => `
+          <div class="flex items-center justify-between gap-3">
+            <span class="text-[#71717a]">${escapeHtml(k)}</span>
+            <span class="text-right font-medium truncate ${cls || 'text-[#f4f4f5]'}">${v}</span>
+          </div>
+        `).join('');
+        $('#bio-modal').classList.remove('hidden');
+      }
+
+      function closeBioModal() {
+        $('#bio-modal').classList.add('hidden');
+        pendingBioCallback = null;
+      }
+
+      function executeBioModalSign() {
+        if (!pendingBioCallback) return;
+        const cb = pendingBioCallback;
+        pendingBioCallback = null;
+        $('#bio-modal-confirm').disabled = true;
+        $('#bio-modal-cancel').disabled = true;
+        $('#bio-modal-pulse').classList.remove('hidden');
+        $('#bio-modal-spin').classList.remove('hidden');
+        $('#bio-modal-circle').style.borderColor = 'rgba(52,211,153,0.45)';
+        $('#bio-modal-stage').textContent = 'Scanning biometrics…';
+
+        setTimeout(() => { $('#bio-modal-stage').textContent = 'Signing payload inside enclave…'; }, 480);
+        setTimeout(() => {
+          $('#bio-modal-pulse').classList.add('hidden');
+          $('#bio-modal-spin').classList.add('hidden');
+          $('#bio-modal-icon-print').classList.add('hidden');
+          $('#bio-modal-icon-ok').classList.remove('hidden');
+          $('#bio-modal-circle').style.backgroundColor = 'rgba(52,211,153,0.12)';
+          $('#bio-modal-circle').style.borderColor = 'rgba(52,211,153,0.55)';
+          $('#bio-modal-stage').innerHTML = '<span class="text-[#34d399] font-medium">Signature verified</span>';
+          setTimeout(() => {
+            $('#bio-modal').classList.add('hidden');
+            cb();
+          }, 380);
+        }, 980);
+      }
+
+      /* =====================================================================
+       * 5. Interactive SVG Area Chart
+       * ===================================================================== */
+      function renderChartMarkup(seriesKey) {
+        const series = CHART_SERIES[seriesKey];
+        const total = totalUsdBalance();
+        const vals = series.multipliers.map(m => m * total);
+        const min = Math.min(...vals);
+        const max = Math.max(...vals);
+        const pad = (max - min) * 0.18 || total * 0.02;
+        const yMin = min - pad, yMax = max + pad;
+        const W = 720, H = 196;
+        const pts = vals.map((v, i) => {
+          const x = (i / (vals.length - 1)) * W;
+          const y = H - ((v - yMin) / (yMax - yMin)) * (H - 20) - 10;
+          return { x, y, v, label: series.labels[i] };
+        });
+
+        // Smooth cubic bezier curve
+        let d = `M ${pts[0].x.toFixed(1)},${pts[0].y.toFixed(1)}`;
+        for (let i = 1; i < pts.length; i++) {
+          const prev = pts[i - 1], curr = pts[i];
+          const cx = (prev.x + curr.x) / 2;
+          d += ` C ${cx.toFixed(1)},${prev.y.toFixed(1)} ${cx.toFixed(1)},${curr.y.toFixed(1)} ${curr.x.toFixed(1)},${curr.y.toFixed(1)}`;
+        }
+        const area = `${d} L ${W},${H} L 0,${H} Z`;
+        const last = pts[pts.length - 1];
+        const isUp = vals[vals.length - 1] >= vals[0];
+        const strokeColor = isUp ? '#34d399' : '#f87171';
+
+        const lastXpct = ((last.x / W) * 100).toFixed(2);
+        const lastYpct = ((last.y / H) * 100).toFixed(2);
+
+        return `
+          <div class="relative select-none" id="portfolio-chart-wrap" data-points='${JSON.stringify(pts)}'>
+            <div class="relative w-full h-[180px] sm:h-[196px]">
+              <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" class="w-full h-full overflow-visible cursor-crosshair block" id="portfolio-chart-svg">
+                <defs>
+                  <linearGradient id="kestrelAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="${strokeColor}" stop-opacity="0.2"/>
+                    <stop offset="100%" stop-color="${strokeColor}" stop-opacity="0"/>
+                  </linearGradient>
+                </defs>
+                <line x1="0" y1="${H * 0.25}" x2="${W}" y2="${H * 0.25}" stroke="rgba(255,255,255,0.035)" stroke-dasharray="3 4"/>
+                <line x1="0" y1="${H * 0.55}" x2="${W}" y2="${H * 0.55}" stroke="rgba(255,255,255,0.035)" stroke-dasharray="3 4"/>
+                <line x1="0" y1="${H * 0.85}" x2="${W}" y2="${H * 0.85}" stroke="rgba(255,255,255,0.035)" stroke-dasharray="3 4"/>
+                <path d="${area}" fill="url(#kestrelAreaGrad)"/>
+                <path d="${d}" fill="none" stroke="${strokeColor}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+                <line id="chart-crosshair" x1="${last.x}" y1="0" x2="${last.x}" y2="${H}" stroke="rgba(255,255,255,0.18)" stroke-width="1" stroke-dasharray="3 3" opacity="0" vector-effect="non-scaling-stroke"/>
+              </svg>
+              <span id="chart-dot-ring" class="pointer-events-none absolute w-5 h-5 rounded-full -translate-x-1/2 -translate-y-1/2 transition-none" style="left:${lastXpct}%;top:${lastYpct}%;background:${strokeColor};opacity:0.2;"></span>
+              <span id="chart-dot" class="pointer-events-none absolute w-2.5 h-2.5 rounded-full -translate-x-1/2 -translate-y-1/2 border-2 border-[#111114] transition-none" style="left:${lastXpct}%;top:${lastYpct}%;background:${strokeColor};"></span>
+            </div>
+            <div class="flex items-center justify-between text-[12px] text-[#52525b] mt-2 font-mono-num">
+              <span>${series.labels[0]}</span>
+              <span>${series.labels[Math.floor(series.labels.length / 2)]}</span>
+              <span>${series.labels[series.labels.length - 1]}</span>
+            </div>
+            <div id="chart-tooltip" class="hidden pointer-events-none absolute top-0 px-2.5 py-1.5 rounded-lg border border-white/[0.12] bg-[#18181d]/95 backdrop-blur-md text-[12px] shadow-xl whitespace-nowrap z-10"></div>
+          </div>
+        `;
+      }
+
+      function attachChartHover() {
+        const wrap = $('#portfolio-chart-wrap');
+        const svg = $('#portfolio-chart-svg');
+        if (!wrap || !svg) return;
+        const pts = JSON.parse(wrap.dataset.points);
+        const cross = $('#chart-crosshair');
+        const dot = $('#chart-dot');
+        const ring = $('#chart-dot-ring');
+        const tip = $('#chart-tooltip');
+        const balEl = $('#hero-balance-display');
+        const deltaEl = $('#hero-delta-label');
+        const origDeltaHtml = deltaEl ? deltaEl.innerHTML : '';
+
+        function placeDot(p) {
+          const xp = ((p.x / 720) * 100).toFixed(2) + '%';
+          const yp = ((p.y / 196) * 100).toFixed(2) + '%';
+          dot.style.left = xp; dot.style.top = yp;
+          ring.style.left = xp; ring.style.top = yp;
+        }
+
+        function updateAt(clientX) {
+          const rect = svg.getBoundingClientRect();
+          const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+          const idx = Math.round(ratio * (pts.length - 1));
+          const p = pts[idx];
+          cross.setAttribute('x1', p.x);
+          cross.setAttribute('x2', p.x);
+          cross.setAttribute('opacity', '1');
+          placeDot(p);
+
+          const leftPct = (p.x / 720) * 100;
+          tip.classList.remove('hidden');
+          tip.style.left = `clamp(0px, calc(${leftPct}% - 48px), calc(100% - 125px))`;
+          tip.innerHTML = `<div class="text-[#f4f4f5] font-medium tnum">${state.privacyHidden ? '••••••' : formatFiat(p.v)}</div><div class="text-[#71717a]">${p.label}</div>`;
+
+          if (balEl && !state.privacyHidden) {
+            const sp = formatFiatSplit(p.v);
+            balEl.innerHTML = `<span class="text-[#71717a] font-normal mr-0.5">${sp.symbol}</span>${sp.intPart}<span class="text-[#71717a]">${sp.decPart}</span>`;
+          }
+          if (deltaEl) {
+            const start = pts[0].v;
+            const diff = p.v - start;
+            const pct = (diff / start) * 100;
+            const pos = diff >= 0;
+            deltaEl.innerHTML = `<span class="${pos ? 'text-[#34d399]' : 'text-[#f87171]'} tnum font-medium">${pos ? '+' : ''}${state.privacyHidden ? '•••' : formatFiat(diff)} (${pos ? '+' : ''}${pct.toFixed(2)}%)</span> <span class="text-[#71717a]">vs ${pts[0].label}</span>`;
+          }
+        }
+
+        function reset() {
+          const last = pts[pts.length - 1];
+          cross.setAttribute('opacity', '0');
+          placeDot(last);
+          tip.classList.add('hidden');
+          if (balEl) {
+            const sp = formatFiatSplit(totalUsdBalance());
+            balEl.innerHTML = `<span class="text-[#71717a] font-normal mr-0.5">${sp.symbol}</span>${sp.intPart}<span class="text-[#71717a]">${sp.decPart}</span>`;
+          }
+          if (deltaEl) deltaEl.innerHTML = origDeltaHtml;
+        }
+
+        svg.addEventListener('pointermove', (e) => updateAt(e.clientX));
+        svg.addEventListener('pointerleave', reset);
+      }
+
+      /* =====================================================================
+       * 6. Transaction Row HTML & Detail Slide-Over Drawer
+       * ===================================================================== */
+      function txRowHtml(tx) {
+        const isRec = tx.type === 'receive';
+        const isSwap = tx.type === 'swap';
+        const statusColor = tx.status === 'confirmed' ? 'bg-[#34d399]' : tx.status === 'pending' ? 'bg-[#fbbf24]' : 'bg-[#f87171]';
+        const statusText = tx.status === 'confirmed' ? 'Confirmed' : tx.status === 'pending' ? 'Pending' : 'Failed';
+        const iconBg = isRec ? 'bg-[#34d399]/10 text-[#34d399]' : isSwap ? 'bg-white/[0.07] text-[#e4e4e7]' : 'bg-white/[0.06] text-[#d4d4d8]';
+        const dirIcon = isRec
+          ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 7 7 17"/><path d="M17 17H7V7"/></svg>`
+          : isSwap
+            ? `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>`
+            : `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>`;
+
+        const title = isRec ? `Received ${tx.token}` : isSwap ? `Swapped ${tx.token} → ${tx.toToken}` : `Sent ${tx.token}`;
+        const amountStr = isRec
+          ? `+${formatToken(tx.amount, tx.token)} ${tx.token}`
+          : isSwap
+            ? `${formatToken(tx.amount, tx.token)} ${tx.token}`
+            : `−${formatToken(tx.amount, tx.token)} ${tx.token}`;
+        const amountCls = tx.status === 'failed' ? 'text-[#71717a] line-through' : isRec ? 'text-[#34d399]' : 'text-[#f4f4f5]';
+
+        return `
+          <div class="tx-row" data-tx-id="${tx.id}" role="button" tabindex="0">
+            <div class="w-9 h-9 rounded-xl ${iconBg} flex items-center justify-center shrink-0 border border-white/[0.05]">${dirIcon}</div>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="text-[14px] font-medium text-[#f4f4f5] truncate">${escapeHtml(title)}</span>
+                <span class="hidden sm:inline-flex items-center gap-1.5 text-[12px] text-[#71717a] shrink-0">
+                  <span class="w-1.5 h-1.5 rounded-full ${statusColor}"></span>
+                  ${statusText}
+                </span>
+              </div>
+              <div class="text-[12px] text-[#71717a] truncate mt-0.5 flex items-center gap-1.5">
+                <span class="truncate">${escapeHtml(tx.counterparty)}</span>
+                <span class="text-[#3f3f46]">·</span>
+                <span class="shrink-0">${escapeHtml(tx.network)}</span>
+                <span class="text-[#3f3f46] hidden md:inline">·</span>
+                <span class="shrink-0 hidden md:inline">${timeAgo(tx.timestamp)}</span>
+              </div>
+            </div>
+            <div class="text-right shrink-0 ${state.privacyHidden ? 'masked-val' : 'unmasked-val'}">
+              <div class="text-[14px] font-medium tnum ${amountCls}">${amountStr}</div>
+              <div class="text-[12px] text-[#71717a] tnum mt-0.5">${isRec ? '+' : ''}${formatFiat(tx.usdValue)}</div>
+            </div>
+          </div>
+        `;
+      }
+
+      function openTxDrawer(id) {
+        const tx = state.transactions.find(t => t.id === id);
+        if (!tx) return;
+        const pct = tx.status === 'confirmed' ? 100 : tx.status === 'failed' ? 0 : Math.min(92, Math.round((tx.confirmations / tx.maxConfirmations) * 100));
+        const statusBadge = tx.status === 'confirmed'
+          ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#34d399]/12 text-[#34d399] text-[12px] font-medium"><span class="w-1.5 h-1.5 rounded-full bg-[#34d399]"></span>Confirmed</span>`
+          : tx.status === 'pending'
+            ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#fbbf24]/12 text-[#fbbf24] text-[12px] font-medium"><span class="w-1.5 h-1.5 rounded-full bg-[#fbbf24]"></span>Confirming</span>`
+            : `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#f87171]/12 text-[#f87171] text-[12px] font-medium"><span class="w-1.5 h-1.5 rounded-full bg-[#f87171]"></span>Reverted</span>`;
+
+        const sign = tx.type === 'receive' ? '+' : tx.type === 'send' ? '−' : '';
+        $('#tx-drawer-body').innerHTML = `
+          <div class="flex items-center justify-between mb-6">
+            <span class="text-[14px] font-medium text-[#a1a1aa]">Transaction Receipt</span>
+            <button id="tx-drawer-close" type="button" class="btn-icon !w-8 !h-8" aria-label="Close receipt">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+            </button>
+          </div>
+
+          <div class="text-center pb-6 border-b border-white/[0.07]">
+            <div class="mx-auto w-12 h-12 rounded-2xl bg-[#18181d] border border-white/[0.08] flex items-center justify-center mb-3">${TOKEN_LOGOS[tx.token]}</div>
+            <div class="text-[28px] font-semibold tracking-[-0.03em] tnum ${tx.type === 'receive' ? 'text-[#34d399]' : 'text-[#fafafa]'}">${sign}${formatToken(tx.amount, tx.token)} ${tx.token}</div>
+            ${tx.type === 'swap' ? `<div class="text-[13px] text-[#34d399] mt-0.5 tnum">→ +${formatToken(tx.toAmount, tx.toToken)} ${tx.toToken}</div>` : ''}
+            <div class="text-[13px] text-[#71717a] mt-1 tnum">${formatFiat(tx.usdValue)}</div>
+            <div class="mt-3">${statusBadge}</div>
+          </div>
+
+          <div class="py-5 border-b border-white/[0.07] space-y-2">
+            <div class="flex items-center justify-between text-[12px]">
+              <span class="text-[#71717a]">Block Confirmations</span>
+              <span class="text-[#e4e4e7] font-mono-num">${tx.confirmations} / ${tx.maxConfirmations}</span>
+            </div>
+            <div class="w-full h-1.5 rounded-full bg-white/[0.07] overflow-hidden">
+              <div class="h-full rounded-full ${tx.status === 'confirmed' ? 'bg-[#34d399]' : tx.status === 'pending' ? 'bg-[#fbbf24]' : 'bg-[#f87171]'} transition-all duration-500" style="width:${pct}%"></div>
+            </div>
+          </div>
+
+          <dl class="py-5 space-y-3.5 text-[13px]">
+            <div class="flex justify-between gap-4"><dt class="text-[#71717a]">Timestamp</dt><dd class="text-[#e4e4e7] text-right tnum">${new Date(tx.timestamp).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}</dd></div>
+            <div class="flex justify-between gap-4"><dt class="text-[#71717a]">Network</dt><dd class="text-[#e4e4e7] text-right">${escapeHtml(tx.network)}</dd></div>
+            <div class="flex justify-between gap-4"><dt class="text-[#71717a]">Counterparty</dt><dd class="text-[#e4e4e7] text-right">${escapeHtml(tx.counterparty)}</dd></div>
+            <div class="flex justify-between gap-4 items-center">
+              <dt class="text-[#71717a]">Address</dt>
+              <dd class="flex items-center gap-1.5"><span class="font-mono-num text-[#d4d4d8] text-[12px]">${shortAddr(tx.address)}</span><button type="button" data-copy="${escapeHtml(tx.address)}" class="btn-icon !w-7 !h-7" title="Copy address"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></dd>
+            </div>
+            <div class="flex justify-between gap-4 items-center">
+              <dt class="text-[#71717a]">Tx Hash</dt>
+              <dd class="flex items-center gap-1.5"><span class="font-mono-num text-[#d4d4d8] text-[12px]">${shortAddr(tx.hash)}</span><button type="button" data-copy="${escapeHtml(tx.hash)}" class="btn-icon !w-7 !h-7" title="Copy hash"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></dd>
+            </div>
+            <div class="flex justify-between gap-4"><dt class="text-[#71717a]">Block Height</dt><dd class="font-mono-num text-[#e4e4e7]">#${tx.block.toLocaleString()}</dd></div>
+            <div class="flex justify-between gap-4"><dt class="text-[#71717a]">Network Fee</dt><dd class="text-[#e4e4e7] text-right tnum">${tx.fee} ${tx.token === 'USDC' ? 'ETH' : tx.token} <span class="text-[#71717a]">(${formatFiat(tx.feeUsd)})</span></dd></div>
+            ${tx.memo ? `<div class="flex justify-between gap-4"><dt class="text-[#71717a]">Memo</dt><dd class="text-[#d4d4d8] text-right">${escapeHtml(tx.memo)}</dd></div>` : ''}
+          </dl>
+
+          <div class="pt-4 border-t border-white/[0.07] grid grid-cols-2 gap-2.5">
+            <button type="button" data-copy="${escapeHtml(tx.hash)}" class="btn-secondary !text-[13px]">Copy Tx Hash</button>
+            <button type="button" id="tx-repeat-btn" class="btn-primary !text-[13px]">Send Again</button>
+          </div>
+        `;
+        $('#tx-drawer-backdrop').classList.remove('hidden');
+        $('#tx-drawer-close').addEventListener('click', closeTxDrawer);
+        $('#tx-drawer-body').querySelectorAll('[data-copy]').forEach(btn => {
+          btn.addEventListener('click', () => copyText(btn.dataset.copy, 'Copied to clipboard'));
+        });
+        $('#tx-repeat-btn').addEventListener('click', () => {
+          closeTxDrawer();
+          state.sendToken = tx.token;
+          state.sendTo = tx.type === 'send' ? tx.address : '';
+          state.sendAmount = String(tx.amount);
+          navigate('transfer', 'send');
+        });
+      }
+
+      function closeTxDrawer() {
+        $('#tx-drawer-backdrop').classList.add('hidden');
+      }
+
+      /* =====================================================================
+       * 7. View Renderers
+       * ===================================================================== */
+      function renderOverview() {
+        const total = totalUsdBalance();
+        const split = formatFiatSplit(total);
+        const series = CHART_SERIES[state.timeframe];
+        const deltaUsd = total - total * series.multipliers[0];
+        const deltaPct = (deltaUsd / (total * series.multipliers[0])) * 100;
+        const pos = deltaUsd >= 0;
+
+        const rAsset = ASSETS[state.receiveToken];
+        const rUri = buildPaymentUri(state.receiveToken, rAsset.address, state.receiveAmount, state.receiveMemo);
+        const sAsset = ASSETS[state.sendToken];
+        const sAmt = Number(state.sendAmount) || 0;
+        const sUsd = sAmt * sAsset.price;
+
+        const holdingsHtml = Object.values(ASSETS).map((a) => {
+          const val = a.balance * a.price;
+          const share = (val / total) * 100;
+          const up = a.change24h >= 0;
+          return `
+            <button type="button" data-quick-asset="${a.symbol}" class="w-full flex items-center gap-3.5 px-5 py-3.5 border-b border-white/[0.045] last:border-b-0 hover:bg-white/[0.028] transition text-left cursor-pointer">
+              <div class="w-9 h-9 rounded-xl bg-[#18181d] border border-white/[0.07] flex items-center justify-center shrink-0">${TOKEN_LOGOS[a.symbol]}</div>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[14px] font-medium text-[#f4f4f5]">${a.name}</span>
+                  <span class="text-[14px] font-medium text-[#f4f4f5] tnum ${state.privacyHidden ? 'masked-val' : 'unmasked-val'}">${formatFiat(val)}</span>
+                </div>
+                <div class="flex items-center justify-between gap-2 mt-1">
+                  <span class="text-[12px] text-[#71717a] tnum ${state.privacyHidden ? 'masked-val' : 'unmasked-val'}">${formatToken(a.balance, a.symbol)} ${a.symbol}</span>
+                  <span class="text-[12px] tnum font-medium ${up ? 'text-[#34d399]' : 'text-[#f87171]'}">${up ? '+' : ''}${a.change24h.toFixed(2)}%</span>
+                </div>
+                <div class="w-full h-1 rounded-full bg-white/[0.05] mt-2 overflow-hidden">
+                  <div class="h-full rounded-full bg-[#e4e4e7]/40" style="width:${Math.max(4, share).toFixed(1)}%"></div>
+                </div>
+              </div>
+            </button>
+          `;
+        }).join('');
+
+        return `
+          <div class="view-enter space-y-6">
+            <!-- Top Grid: Balance Hero + Quick Send/Receive QR Card -->
+            <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
+              <!-- Total Wallet Balance + Area Chart -->
+              <section class="v-card p-6 sm:p-7 xl:col-span-7 flex flex-col justify-between min-w-0">
+                <div>
+                  <div class="flex flex-wrap items-start justify-between gap-4">
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-2 text-[12px] font-medium text-[#71717a] uppercase tracking-[0.06em]">
+                        <span>Total Wallet Balance</span>
+                      </div>
+                      <div id="hero-balance-display" class="mt-2 text-[36px] sm:text-[46px] font-semibold tracking-[-0.04em] leading-none text-[#fafafa] tnum ${state.privacyHidden ? 'masked-val' : 'unmasked-val'}">
+                        <span class="text-[#71717a] font-normal mr-0.5">${split.symbol}</span>${split.intPart}<span class="text-[#71717a]">${split.decPart}</span>
+                      </div>
+                      <div id="hero-delta-label" class="mt-2.5 flex items-center gap-2 text-[13px] ${state.privacyHidden ? 'masked-val' : 'unmasked-val'}">
+                        <span class="${pos ? 'text-[#34d399]' : 'text-[#f87171]'} tnum font-medium">${pos ? '+' : ''}${formatFiat(deltaUsd)} (${pos ? '+' : ''}${deltaPct.toFixed(2)}%)</span>
+                        <span class="text-[#71717a]">past ${state.timeframe}</span>
+                      </div>
+                    </div>
+
+                    <div class="seg-group" role="tablist" aria-label="Chart timeframe">
+                      ${Object.keys(CHART_SERIES).map(tf => `
+                        <button type="button" role="tab" aria-selected="${state.timeframe === tf}" data-tf="${tf}" class="seg-btn ${state.timeframe === tf ? 'active' : ''}">${tf}</button>
+                      `).join('')}
+                    </div>
+                  </div>
+
+                  <!-- Primary Action Buttons -->
+                  <div class="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-2 sm:gap-2.5 mt-6">
+                    <button type="button" id="hero-btn-send" class="btn-primary !px-2.5 sm:!px-4 !text-[13px] sm:!text-[14px] whitespace-nowrap">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
+                      Send
+                    </button>
+                    <button type="button" id="hero-btn-receive" class="btn-secondary !px-2.5 sm:!px-4 !text-[13px] sm:!text-[14px] whitespace-nowrap">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="15" y="3" width="6" height="6" rx="1"/><rect x="3" y="15" width="6" height="6" rx="1"/><path d="M15 15h3v3h-3z"/><path d="M21 15v6h-3"/></svg>
+                      Receive
+                    </button>
+                    <button type="button" id="hero-btn-swap" class="btn-secondary !px-2.5 sm:!px-4 !text-[13px] sm:!text-[14px] whitespace-nowrap">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
+                      Swap
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Interactive Chart -->
+                <div class="mt-6 pt-2">
+                  ${renderChartMarkup(state.timeframe)}
+                </div>
+              </section>
+
+              <!-- Quick Send & Receive QR Module directly on Dashboard -->
+              <section class="v-card p-6 xl:col-span-5 flex flex-col justify-between min-w-0">
+                <div>
+                  <div class="flex items-center justify-between gap-3 mb-5">
+                    <div class="seg-group w-full max-w-[210px] grid grid-cols-2">
+                      <button type="button" data-qmode="receive" class="seg-btn ${state.quickMode === 'receive' ? 'active' : ''}">Receive</button>
+                      <button type="button" data-qmode="send" class="seg-btn ${state.quickMode === 'send' ? 'active' : ''}">Send</button>
+                    </div>
+                    <button type="button" id="btn-expand-transfer" class="btn-ghost !text-[12px] shrink-0">
+                      Expand
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
+                    </button>
+                  </div>
+
+                  ${state.quickMode === 'receive' ? `
+                    <div class="space-y-4">
+                      <div class="flex items-center gap-2">
+                        ${Object.keys(ASSETS).map(sym => `
+                          <button type="button" data-q-rtoken="${sym}" class="flex-1 py-1.5 rounded-[10px] text-[12px] font-medium border transition cursor-pointer ${state.receiveToken === sym ? 'bg-white/[0.1] border-white/[0.18] text-[#fafafa]' : 'bg-transparent border-white/[0.06] text-[#71717a] hover:text-[#d4d4d8]'}">${sym}</button>
+                        `).join('')}
+                      </div>
+
+                      <div class="flex flex-col sm:flex-row items-center gap-4 pt-1">
+                        <div class="w-[144px] h-[144px] rounded-2xl overflow-hidden bg-[#f4f4f5] p-1 shrink-0 shadow-lg ring-1 ring-white/10">
+                          ${renderQRSvg(rUri, 136)}
+                        </div>
+                        <div class="min-w-0 flex-1 text-center sm:text-left space-y-2.5 w-full">
+                          <div>
+                            <div class="text-[12px] text-[#71717a]">${rAsset.name} Address</div>
+                            <div class="text-[12px] font-mono-num text-[#e4e4e7] break-all mt-1 leading-relaxed bg-[#0c0c0f] border border-white/[0.06] rounded-xl px-3 py-2">${escapeHtml(rAsset.address)}</div>
+                          </div>
+                          <div class="flex gap-2 justify-center sm:justify-start">
+                            <button type="button" id="q-copy-addr" class="btn-primary !py-2 !px-3.5 !text-[12px] flex-1 sm:flex-none">
+                              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                              Copy
+                            </button>
+                            <button type="button" id="q-dl-qr" class="btn-secondary !py-2 !px-3 !text-[12px]">
+                              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+                              PNG
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ` : `
+                    <form id="quick-send-form" class="space-y-3.5">
+                      <div class="grid grid-cols-2 gap-2.5">
+                        <div>
+                          <label class="block text-[12px] text-[#71717a] mb-1">Asset</label>
+                          <select id="q-send-token" class="v-input !py-2 !text-[13px] cursor-pointer">
+                            ${Object.values(ASSETS).map(a => `<option value="${a.symbol}" ${state.sendToken === a.symbol ? 'selected' : ''}>${a.symbol} · ${formatToken(a.balance, a.symbol)}</option>`).join('')}
+                          </select>
+                        </div>
+                        <div>
+                          <label class="block text-[12px] text-[#71717a] mb-1">Amount</label>
+                          <input id="q-send-amount" type="number" step="any" min="0" value="${escapeHtml(state.sendAmount)}" placeholder="0.00" class="v-input !py-2 !text-[13px] tnum" />
+                        </div>
+                      </div>
+                      <div>
+                        <div class="flex items-center justify-between mb-1">
+                          <label class="text-[12px] text-[#71717a]">Recipient</label>
+                          <button type="button" id="q-open-scanner" class="text-[12px] text-[#d4d4d8] hover:text-white inline-flex items-center gap-1 cursor-pointer">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/></svg>
+                            Scan QR
+                          </button>
+                        </div>
+                        <input id="q-send-to" type="text" value="${escapeHtml(state.sendTo)}" placeholder="0x... or ENS name" class="v-input !py-2 font-mono-num !text-[12px]" />
+                      </div>
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        ${state.contacts.slice(0, 3).map(c => `
+                          <button type="button" data-qpick="${escapeHtml(c.address)}" data-qpick-token="${c.token}" class="px-2.5 py-1 rounded-full border border-white/[0.08] bg-white/[0.025] hover:bg-white/[0.08] text-[12px] text-[#a1a1aa] hover:text-[#f4f4f5] transition cursor-pointer">${escapeHtml(c.name.split(' ')[0])}</button>
+                        `).join('')}
+                        <div class="ml-auto flex gap-1">
+                          ${[0.25, 0.5, 1].map(p => `<button type="button" data-qpct="${p}" class="px-2 py-1 rounded-lg bg-white/[0.04] hover:bg-white/[0.1] text-[12px] text-[#a1a1aa] hover:text-white transition cursor-pointer">${p === 1 ? 'MAX' : `${p * 100}%`}</button>`).join('')}
+                        </div>
+                      </div>
+                      <div class="flex items-center justify-between text-[12px] text-[#71717a] pt-0.5">
+                        <span id="q-send-est" class="tnum">${sAmt > 0 ? `≈ ${formatFiat(sUsd)}` : 'Enter amount to preview'}</span>
+                        <span>Fee: <span class="text-[#d4d4d8] tnum">${sAsset.fees.standard} ${sAsset.feeUnit}</span></span>
+                      </div>
+                      <button type="submit" class="btn-primary w-full !py-2.5 !text-[13px]">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                        Review &amp; Sign Send
+                      </button>
+                    </form>
+                  `}
+                </div>
+
+                <div class="mt-4 pt-3.5 border-t border-white/[0.06] flex items-center justify-between text-[12px] text-[#71717a]">
+                  <span>Network</span>
+                  <span class="text-[#d4d4d8] font-medium">${state.quickMode === 'receive' ? rAsset.networks[0] : sAsset.networks[0]}</span>
+                </div>
+              </section>
+            </div>
+
+            <!-- Lower Grid: Holdings + Transaction History Feed -->
+            <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+              <!-- Portfolio Assets -->
+              <section class="v-card overflow-hidden xl:col-span-5">
+                <div class="flex items-center justify-between px-5 py-4 border-b border-white/[0.06]">
+                  <h2 class="text-[15px] font-medium tracking-[-0.01em] text-[#fafafa]">Assets</h2>
+                  <span class="text-[12px] text-[#71717a]">${Object.keys(ASSETS).length} tokens</span>
+                </div>
+                <div>${holdingsHtml}</div>
+              </section>
+
+              <!-- Recent Transaction History Feed -->
+              <section class="v-card overflow-hidden xl:col-span-7">
+                <div class="flex items-center justify-between px-5 py-4 border-b border-white/[0.06]">
+                  <h2 class="text-[15px] font-medium tracking-[-0.01em] text-[#fafafa]">Transaction History</h2>
+                  <button type="button" id="btn-view-all-tx" class="btn-ghost !text-[12px] !py-1 !px-2.5">
+                    View all
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
+                  </button>
+                </div>
+                <div>
+                  ${state.transactions.slice(0, 6).map(txRowHtml).join('')}
+                </div>
+              </section>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderTransfer() {
+        const isReceive = state.quickMode === 'receive';
+        const rAsset = ASSETS[state.receiveToken];
+        const rUri = buildPaymentUri(state.receiveToken, rAsset.address, state.receiveAmount, state.receiveMemo);
+        const sAsset = ASSETS[state.sendToken];
+        const sAmt = Number(state.sendAmount) || 0;
+        const sFee = sAsset.fees[state.sendFeeTier];
+        const sFeeUsd = sFee * (ASSETS[sAsset.feeUnit]?.price || 1);
+        const sUsd = sAmt * sAsset.price;
+        const overBal = sAmt > sAsset.balance;
+
+        return `
+          <div class="view-enter space-y-6">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 class="text-[22px] font-semibold tracking-[-0.03em] text-[#fafafa]">Send &amp; Receive</h2>
+                <p class="text-[13px] text-[#71717a] mt-0.5">Transfer tokens with live QR payment URIs and biometric signing.</p>
+              </div>
+              <div class="seg-group">
+                <button type="button" data-tmode="receive" class="seg-btn ${isReceive ? 'active' : ''}">Receive with QR</button>
+                <button type="button" data-tmode="send" class="seg-btn ${!isReceive ? 'active' : ''}">Send Tokens</button>
+              </div>
+            </div>
+
+            ${isReceive ? `
+              <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                <section class="v-card p-6 lg:col-span-7 space-y-5">
+                  <div>
+                    <label class="block text-[12px] font-medium text-[#71717a] mb-2">Select Token</label>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                      ${Object.values(ASSETS).map(a => `
+                        <button type="button" data-r-token="${a.symbol}" class="flex items-center gap-2.5 p-3 rounded-xl border transition cursor-pointer ${state.receiveToken === a.symbol ? 'bg-white/[0.09] border-white/[0.2] text-[#fafafa]' : 'bg-[#0e0e11] border-white/[0.06] text-[#a1a1aa] hover:border-white/[0.14]'}">
+                          ${TOKEN_LOGOS[a.symbol]}
+                          <span class="text-[13px] font-medium">${a.symbol}</span>
+                        </button>
+                      `).join('')}
+                    </div>
+                  </div>
+
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label for="r-network" class="block text-[12px] font-medium text-[#71717a] mb-1.5">Network</label>
+                      <select id="r-network" class="v-input cursor-pointer">
+                        ${rAsset.networks.map(n => `<option value="${n}" ${state.receiveNetwork === n ? 'selected' : ''}>${n}</option>`).join('')}
+                      </select>
+                    </div>
+                    <div>
+                      <label for="r-amount" class="block text-[12px] font-medium text-[#71717a] mb-1.5">Request Amount (Optional)</label>
+                      <input id="r-amount" type="number" step="any" min="0" value="${escapeHtml(state.receiveAmount)}" class="v-input tnum" placeholder="0.00 ${rAsset.symbol}" />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label for="r-memo" class="block text-[12px] font-medium text-[#71717a] mb-1.5">Payment Memo / Reference (Optional)</label>
+                    <input id="r-memo" type="text" maxlength="28" value="${escapeHtml(state.receiveMemo)}" class="v-input" placeholder="e.g. Invoice #204" />
+                  </div>
+
+                  <div class="pt-2 space-y-2">
+                    <label class="block text-[12px] font-medium text-[#71717a]">Your ${rAsset.name} Address</label>
+                    <div class="flex items-center gap-2 rounded-xl border border-white/[0.08] bg-[#0c0c0f] p-3">
+                      <span class="font-mono-num text-[12px] sm:text-[13px] text-[#e4e4e7] break-all flex-1">${escapeHtml(rAsset.address)}</span>
+                      <button type="button" id="r-copy-addr" class="btn-secondary !py-1.5 !px-3 !text-[12px] shrink-0">Copy</button>
+                    </div>
+                    <p class="text-[12px] text-[#71717a]">Only send <span class="text-[#d4d4d8]">${rAsset.symbol}</span> via <span class="text-[#d4d4d8]">${escapeHtml(state.receiveNetwork)}</span>. Sending unsupported assets may result in permanent loss.</p>
+                  </div>
+                </section>
+
+                <!-- Live Scannable QR Display Card -->
+                <section class="v-card p-6 lg:col-span-5 flex flex-col items-center text-center">
+                  <div class="w-full max-w-[248px] aspect-square rounded-2xl bg-[#f4f4f5] p-2.5 shadow-2xl ring-1 ring-white/10" id="r-qr-box">
+                    ${renderQRSvg(rUri, 228)}
+                  </div>
+                  <div class="mt-4">
+                    <div class="text-[15px] font-medium text-[#fafafa]">${rAsset.name} Payment QR</div>
+                    <div id="r-qr-caption" class="text-[12px] text-[#71717a] mt-1 tnum">
+                      ${state.receiveAmount && Number(state.receiveAmount) > 0 ? `Requesting ${state.receiveAmount} ${rAsset.symbol} (≈ ${formatFiat(Number(state.receiveAmount) * rAsset.price)})` : `Scan to send ${rAsset.symbol} on ${state.receiveNetwork}`}
+                    </div>
+                  </div>
+                  <div class="w-full mt-4 rounded-xl bg-[#0c0c0f] border border-white/[0.06] px-3 py-2 text-[12px] font-mono-num text-[#71717a] truncate" id="r-uri-preview">${escapeHtml(rUri)}</div>
+                  <div class="w-full grid grid-cols-2 gap-2.5 mt-4">
+                    <button type="button" id="r-copy-uri" class="btn-secondary !text-[12px]">Copy URI</button>
+                    <button type="button" id="r-dl-qr" class="btn-primary !text-[12px]">Download PNG</button>
+                  </div>
+                </section>
+              </div>
+            ` : `
+              <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                <form id="full-send-form" class="v-card p-6 lg:col-span-7 space-y-5">
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label for="s-token" class="block text-[12px] font-medium text-[#71717a] mb-1.5">Token</label>
+                      <select id="s-token" class="v-input cursor-pointer">
+                        ${Object.values(ASSETS).map(a => `<option value="${a.symbol}" ${state.sendToken === a.symbol ? 'selected' : ''}>${a.name} (${a.symbol})</option>`).join('')}
+                      </select>
+                    </div>
+                    <div>
+                      <label for="s-network" class="block text-[12px] font-medium text-[#71717a] mb-1.5">Network</label>
+                      <select id="s-network" class="v-input cursor-pointer">
+                        ${sAsset.networks.map(n => `<option value="${n}" ${state.sendNetwork === n ? 'selected' : ''}>${n}</option>`).join('')}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                      <label for="s-to" class="text-[12px] font-medium text-[#71717a]">Recipient Address or ENS</label>
+                      <button type="button" id="s-open-scanner" class="btn-ghost !py-0.5 !px-2 !text-[12px] text-[#e4e4e7]">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/></svg>
+                        Scan QR
+                      </button>
+                    </div>
+                    <input id="s-to" type="text" value="${escapeHtml(state.sendTo)}" placeholder="0x..., bc1..., or .eth / .sol name" class="v-input font-mono-num !text-[13px]" />
+                    <div class="flex flex-wrap gap-1.5 mt-2.5">
+                      ${state.contacts.map(c => `
+                        <button type="button" data-pick-contact="${escapeHtml(c.address)}" data-pick-token="${c.token}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.08] text-[12px] text-[#d4d4d8] transition cursor-pointer">
+                          <span>${escapeHtml(c.name)}</span>
+                          <span class="text-[#71717a]">${c.token}</span>
+                        </button>
+                      `).join('')}
+                    </div>
+                  </div>
+
+                  <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                      <label for="s-amount" class="text-[12px] font-medium text-[#71717a]">Amount (${sAsset.symbol})</label>
+                      <span class="text-[12px] text-[#71717a] tnum">Available: <span class="text-[#d4d4d8]">${formatToken(sAsset.balance, sAsset.symbol)} ${sAsset.symbol}</span></span>
+                    </div>
+                    <input id="s-amount" type="number" step="any" min="0" value="${escapeHtml(state.sendAmount)}" placeholder="0.00" class="v-input !text-[20px] font-semibold tracking-[-0.02em] tnum ${overBal ? '!border-[#f87171]/60' : ''}" />
+                    <div class="flex items-center justify-between mt-2">
+                      <span id="s-fiat-preview" class="text-[12px] tnum ${overBal ? 'text-[#f87171]' : 'text-[#71717a]'}">${overBal ? 'Exceeds available balance' : `≈ ${formatFiat(sUsd)}`}</span>
+                      <div class="flex items-center gap-1.5">
+                        ${[0.25, 0.5, 0.75, 1].map(pct => `
+                          <button type="button" data-pct="${pct}" class="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.11] text-[12px] font-medium text-[#d4d4d8] transition cursor-pointer">${pct === 1 ? 'MAX' : `${pct * 100}%`}</button>
+                        `).join('')}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label class="block text-[12px] font-medium text-[#71717a] mb-2">Network Speed &amp; Fee</label>
+                    <div class="grid grid-cols-3 gap-2.5">
+                      ${[['slow', 'Economy', '~5 min'], ['standard', 'Standard', '~45 sec'], ['priority', 'Priority', '~12 sec']].map(([key, label, eta]) => {
+                        const f = sAsset.fees[key];
+                        const fUsd = f * (ASSETS[sAsset.feeUnit]?.price || 1);
+                        return `
+                          <button type="button" data-fee-tier="${key}" class="p-3 rounded-xl border text-left transition cursor-pointer ${state.sendFeeTier === key ? 'bg-white/[0.09] border-white/[0.22]' : 'bg-[#0e0e11] border-white/[0.06] hover:border-white/[0.14]'}">
+                            <div class="text-[13px] font-medium text-[#fafafa]">${label}</div>
+                            <div class="text-[12px] text-[#71717a] mt-0.5">${eta}</div>
+                            <div class="text-[12px] text-[#d4d4d8] tnum mt-1">${formatFiat(fUsd)}</div>
+                          </button>
+                        `;
+                      }).join('')}
+                    </div>
+                  </div>
+
+                  <button type="submit" class="btn-primary w-full !py-3">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                    Review &amp; Sign with Biometrics
+                  </button>
+                </form>
+
+                <!-- Live Summary Panel -->
+                <section class="v-card p-6 lg:col-span-5 space-y-4">
+                  <h3 class="text-[15px] font-medium text-[#fafafa]">Transaction Summary</h3>
+                  <div class="rounded-xl border border-white/[0.06] bg-[#0c0c0f] p-4 space-y-3 text-[13px]">
+                    <div class="flex justify-between"><span class="text-[#71717a]">Asset</span><span class="text-[#f4f4f5] font-medium flex items-center gap-1.5">${TOKEN_LOGOS[sAsset.symbol]}${sAsset.symbol}</span></div>
+                    <div class="flex justify-between"><span class="text-[#71717a]">Network</span><span class="text-[#d4d4d8]">${escapeHtml(state.sendNetwork)}</span></div>
+                    <div class="flex justify-between gap-3"><span class="text-[#71717a]">Recipient</span><span id="sum-to" class="text-[#d4d4d8] font-mono-num truncate">${state.sendTo ? shortAddr(state.sendTo) : '—'}</span></div>
+                    <div class="flex justify-between"><span class="text-[#71717a]">Amount</span><span id="sum-amt" class="text-[#f4f4f5] tnum">${sAmt > 0 ? `${formatToken(sAmt, sAsset.symbol)} ${sAsset.symbol}` : '—'}</span></div>
+                    <div class="flex justify-between"><span class="text-[#71717a]">Network Fee</span><span id="sum-fee" class="text-[#d4d4d8] tnum">${sFee} ${sAsset.feeUnit} (${formatFiat(sFeeUsd)})</span></div>
+                    <div class="pt-3 border-t border-white/[0.06] flex justify-between font-medium">
+                      <span class="text-[#a1a1aa]">Total Value</span>
+                      <span id="sum-total" class="text-[#fafafa] tnum">${formatFiat(sUsd + sFeeUsd)}</span>
+                    </div>
+                  </div>
+                  <div class="flex items-start gap-2.5 text-[12px] text-[#71717a] leading-relaxed">
+                    <svg class="shrink-0 mt-0.5 text-[#34d399]" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+                    <span>Private keys remain sealed inside the biometric enclave. Every outgoing transfer requires fresh authentication before broadcast.</span>
+                  </div>
+                </section>
+              </div>
+            `}
+          </div>
+        `;
+      }
+
+      function renderActivity() {
+        const filtered = state.transactions.filter((tx) => {
+          if (state.activityFilter === 'pending' && tx.status !== 'pending') return false;
+          if (['receive', 'send', 'swap'].includes(state.activityFilter) && tx.type !== state.activityFilter) return false;
+          if (state.activityToken !== 'ALL' && tx.token !== state.activityToken && tx.toToken !== state.activityToken) return false;
+          if (state.activitySearch.trim()) {
+            const q = state.activitySearch.toLowerCase();
+            const hay = `${tx.counterparty} ${tx.address} ${tx.hash} ${tx.token} ${tx.network} ${tx.memo || ''}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        // Group by date
+        const groups = {};
+        filtered.forEach((tx) => {
+          const g = dateGroupLabel(tx.timestamp);
+          (groups[g] ||= []).push(tx);
+        });
+
+        const totalIn = filtered.filter(t => t.type === 'receive' && t.status !== 'failed').reduce((s, t) => s + t.usdValue, 0);
+        const totalOut = filtered.filter(t => t.type === 'send' && t.status !== 'failed').reduce((s, t) => s + t.usdValue, 0);
+
+        return `
+          <div class="view-enter space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 class="text-[22px] font-semibold tracking-[-0.03em] text-[#fafafa]">Activity</h2>
+                <p class="text-[13px] text-[#71717a] mt-0.5">Complete transaction ledger across all connected networks.</p>
+              </div>
+              <button type="button" id="btn-export-csv" class="btn-secondary !text-[12px]">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+                Export CSV
+              </button>
+            </div>
+
+            <!-- Compact Stats Strip -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+              <div class="v-card px-5 py-4">
+                <div class="text-[12px] text-[#71717a]">Transactions Shown</div>
+                <div class="text-[20px] font-semibold text-[#fafafa] tnum mt-1">${filtered.length}</div>
+              </div>
+              <div class="v-card px-5 py-4">
+                <div class="text-[12px] text-[#71717a]">Total Received</div>
+                <div class="text-[20px] font-semibold text-[#34d399] tnum mt-1 ${state.privacyHidden ? 'masked-val' : 'unmasked-val'}">+${formatFiat(totalIn)}</div>
+              </div>
+              <div class="v-card px-5 py-4">
+                <div class="text-[12px] text-[#71717a]">Total Sent</div>
+                <div class="text-[20px] font-semibold text-[#fafafa] tnum mt-1 ${state.privacyHidden ? 'masked-val' : 'unmasked-val'}">${formatFiat(totalOut)}</div>
+              </div>
+            </div>
+
+            <!-- Filters -->
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div class="seg-group overflow-x-auto max-w-full">
+                ${[['all', 'All'], ['receive', 'Received'], ['send', 'Sent'], ['swap', 'Swap'], ['pending', 'Pending']].map(([k, lbl]) => `
+                  <button type="button" data-afilter="${k}" class="seg-btn ${state.activityFilter === k ? 'active' : ''}">${lbl}</button>
+                `).join('')}
+              </div>
+              <div class="flex items-center gap-2 w-full md:w-auto">
+                <div class="relative flex-1 md:w-[240px]">
+                  <svg class="absolute left-3 top-1/2 -translate-y-1/2 text-[#52525b]" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                  <input id="act-search" type="text" value="${escapeHtml(state.activitySearch)}" placeholder="Search address, hash, memo…" class="v-input !py-2 !pl-9 !text-[12px]" />
+                </div>
+                <select id="act-token" class="v-input !w-auto !py-2 !text-[12px] cursor-pointer">
+                  <option value="ALL" ${state.activityToken === 'ALL' ? 'selected' : ''}>All tokens</option>
+                  ${Object.keys(ASSETS).map(sym => `<option value="${sym}" ${state.activityToken === sym ? 'selected' : ''}>${sym}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+
+            <!-- Grouped Feed -->
+            <section class="v-card overflow-hidden">
+              ${filtered.length === 0 ? `
+                <div class="py-14 px-6 text-center">
+                  <div class="text-[14px] font-medium text-[#d4d4d8]">No matching transactions</div>
+                  <div class="text-[12px] text-[#71717a] mt-1">Try adjusting your filters or search query.</div>
+                </div>
+              ` : Object.entries(groups).map(([label, items]) => `
+                <div>
+                  <div class="px-5 py-2.5 bg-white/[0.02] border-b border-white/[0.05] text-[12px] font-medium text-[#71717a]">${label}</div>
+                  ${items.map(txRowHtml).join('')}
+                </div>
+              `).join('')}
+            </section>
+          </div>
+        `;
+      }
+
+      function renderSecurity() {
+        const switchRow = (key, title, desc) => `
+          <div class="flex items-center justify-between gap-4 py-4 border-b border-white/[0.055] last:border-b-0">
+            <div class="min-w-0">
+              <div class="text-[14px] font-medium text-[#f4f4f5]">${title}</div>
+              <div class="text-[12px] text-[#71717a] mt-0.5">${desc}</div>
+            </div>
+            <button type="button" role="switch" aria-checked="${state.security[key]}" data-sec-toggle="${key}" class="v-switch ${state.security[key] ? 'on' : ''}" aria-label="${title}"></button>
+          </div>
+        `;
+
+        return `
+          <div class="view-enter space-y-5">
+            <div>
+              <h2 class="text-[22px] font-semibold tracking-[-0.03em] text-[#fafafa]">Security</h2>
+              <p class="text-[13px] text-[#71717a] mt-0.5">Manage biometric enclave controls, recovery backup, and trusted devices.</p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+              <!-- Biometric Protection Controls -->
+              <section class="v-card p-6 lg:col-span-7">
+                <div class="flex items-center justify-between pb-3 border-b border-white/[0.06]">
+                  <h3 class="text-[15px] font-medium text-[#fafafa]">Biometric Enclave</h3>
+                  <span class="inline-flex items-center gap-1.5 text-[12px] text-[#34d399] font-medium">
+                    <span class="w-1.5 h-1.5 rounded-full bg-[#34d399]"></span>
+                    Active
+                  </span>
+                </div>
+                <div>
+                  ${switchRow('faceIdUnlock', 'Face ID Unlock', 'Require facial biometrics whenever opening Kestrel Vault.')}
+                  ${switchRow('touchIdFallback', 'Touch ID Fallback', 'Allow fingerprint authentication as a secondary biometric factor.')}
+                  ${switchRow('signBiometrics', 'Biometric Transaction Signing', 'Prompt for biometric proof before sending or swapping assets.')}
+                  ${switchRow('hideOnLock', 'Mask Balances on Lock', 'Automatically blur total portfolio balances behind the lock overlay.')}
+                  ${switchRow('strictWhitelist', 'Whitelist-Only Transfers', 'Restrict outgoing sends strictly to saved trusted addresses.')}
+                </div>
+                <div class="pt-4 mt-1 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div class="text-[14px] font-medium text-[#f4f4f5]">Auto-Lock Timeout</div>
+                    <div class="text-[12px] text-[#71717a]">Lock vault automatically after inactivity.</div>
+                  </div>
+                  <select id="sec-autolock" class="v-input !w-auto !py-2 !text-[12px] cursor-pointer">
+                    <option value="1" ${state.security.autoLockMinutes === '1' ? 'selected' : ''}>1 minute</option>
+                    <option value="5" ${state.security.autoLockMinutes === '5' ? 'selected' : ''}>5 minutes</option>
+                    <option value="15" ${state.security.autoLockMinutes === '15' ? 'selected' : ''}>15 minutes</option>
+                    <option value="never" ${state.security.autoLockMinutes === 'never' ? 'selected' : ''}>Never</option>
+                  </select>
+                </div>
+              </section>
+
+              <!-- Recovery Phrase & Test Lock -->
+              <div class="lg:col-span-5 space-y-5">
+                <section class="v-card p-6 space-y-4">
+                  <div class="flex items-center justify-between">
+                    <h3 class="text-[15px] font-medium text-[#fafafa]">Recovery Phrase</h3>
+                    <span class="text-[12px] text-[#71717a]">Demo Backup</span>
+                  </div>
+                  <p class="text-[12px] text-[#71717a] leading-relaxed">Your 12-word phrase is encrypted locally. Revealing it requires biometric authorization.</p>
+                  <div class="grid grid-cols-3 gap-2 ${state.seedRevealed ? '' : 'blur-[5px] select-none opacity-60'} transition-all duration-300">
+                    ${DEMO_SEED_PHRASE.map((w, i) => `
+                      <div class="rounded-lg border border-white/[0.07] bg-[#0c0c0f] px-2.5 py-2 text-[12px] font-mono-num">
+                        <span class="text-[#52525b] mr-1">${i + 1}.</span><span class="text-[#e4e4e7]">${w}</span>
+                      </div>
+                    `).join('')}
+                  </div>
+                  <div class="flex gap-2.5">
+                    <button type="button" id="btn-reveal-seed" class="${state.seedRevealed ? 'btn-secondary' : 'btn-primary'} flex-1 !text-[12px]">
+                      ${state.seedRevealed ? `Hide Phrase (${state.seedCountdown}s)` : 'Reveal with Biometrics'}
+                    </button>
+                    ${state.seedRevealed ? `<button type="button" id="btn-copy-seed" class="btn-secondary !text-[12px]">Copy</button>` : ''}
+                  </div>
+                </section>
+
+                <section class="v-card p-6 space-y-3">
+                  <h3 class="text-[15px] font-medium text-[#fafafa]">Trusted Sessions</h3>
+                  <div class="space-y-3">
+                    ${state.sessions.map(s => `
+                      <div class="flex items-center justify-between gap-3 text-[12px]">
+                        <div class="min-w-0">
+                          <div class="text-[#e4e4e7] font-medium truncate">${escapeHtml(s.device)}</div>
+                          <div class="text-[#71717a] mt-0.5">${escapeHtml(s.location)} · ${escapeHtml(s.lastActive)}</div>
+                        </div>
+                        ${s.current
+                          ? `<span class="text-[#34d399] font-medium shrink-0">This device</span>`
+                          : `<button type="button" data-revoke="${s.id}" class="btn-ghost !text-[12px] !text-[#f87171] hover:!bg-[#f87171]/10 shrink-0">Revoke</button>`}
+                      </div>
+                    `).join('')}
+                  </div>
+                </section>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      /* =====================================================================
+       * 8. Navigation, Event Wiring & Live Transaction Actions
+       * ===================================================================== */
+      function navigate(view, submode) {
+        state.activeView = view;
+        if (submode) state.quickMode = submode;
+        const titles = { overview: 'Overview', transfer: 'Send & Receive', activity: 'Activity', security: 'Security' };
+        $('#page-title').textContent = titles[view] || 'Overview';
+        $$('[data-nav]').forEach(btn => btn.classList.toggle('active', btn.dataset.nav === view));
+        renderView();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      function renderView() {
+        const container = $('#main-content');
+        updatePrivacyIcon();
+        updatePendingBadges();
+
+        if (state.activeView === 'overview') container.innerHTML = renderOverview();
+        else if (state.activeView === 'transfer') container.innerHTML = renderTransfer();
+        else if (state.activeView === 'activity') container.innerHTML = renderActivity();
+        else if (state.activeView === 'security') container.innerHTML = renderSecurity();
+
+        bindViewEvents();
+      }
+
+      function executeSend({ token, network, to, amount, feeTier = 'standard' }) {
+        const asset = ASSETS[token];
+        const amt = Number(amount);
+        if (!to || to.trim().length < 5) {
+          showToast('Enter a valid recipient address or ENS name', 'error');
+          return;
+        }
+        if (!amt || amt <= 0) {
+          showToast('Enter a valid amount greater than zero', 'error');
+          return;
+        }
+        if (amt > asset.balance) {
+          showToast(`Insufficient ${token} balance`, 'error');
+          return;
+        }
+        if (state.security.strictWhitelist && !state.contacts.some(c => c.address.toLowerCase() === to.trim().toLowerCase())) {
+          showToast('Whitelist-Only mode blocked this address', 'error');
+          return;
+        }
+
+        const fee = asset.fees[feeTier];
+        const feeUsd = fee * (ASSETS[asset.feeUnit]?.price || 1);
+        const usdValue = amt * asset.price;
+        const contact = state.contacts.find(c => c.address.toLowerCase() === to.trim().toLowerCase());
+        const displayRecipient = contact ? contact.name : (to.includes('.') ? to.trim() : shortAddr(to.trim()));
+
+        requestBiometricSignature({
+          title: `Authorize Send`,
+          description: `Confirm sending ${formatToken(amt, token)} ${token} from your vault.`,
+          confirmLabel: 'Sign & Broadcast',
+          summaryRows: [
+            ['Recipient', escapeHtml(displayRecipient)],
+            ['Network', escapeHtml(network)],
+            ['Amount', `${formatToken(amt, token)} ${token} <span class="text-[#71717a]">(${formatFiat(usdValue)})</span>`],
+            ['Network Fee', `${fee} ${asset.feeUnit} <span class="text-[#71717a]">(${formatFiat(feeUsd)})</span>`],
+          ],
+          onAuthorized: () => {
+            asset.balance = Math.max(0, asset.balance - amt);
+            const newTx = {
+              id: `tx-${Date.now()}`,
+              type: 'send',
+              status: 'pending',
+              token, amount: amt, usdValue,
+              counterparty: displayRecipient,
+              address: to.trim(),
+              network,
+              fee, feeUsd,
+              timestamp: Date.now(),
+              hash: randomHash(token),
+              block: 21492840 + Math.floor(Math.random() * 50),
+              confirmations: 1,
+              maxConfirmations: 12,
+              memo: 'Signed via Kestrel Biometric Enclave',
+            };
+            state.transactions.unshift(newTx);
+            state.sendAmount = '';
+            state.sendTo = '';
+            showToast(`Broadcasted ${formatToken(amt, token)} ${token}`, 'warning');
+            renderView();
+
+            // Simulate confirmation finality after 4.2s
+            setTimeout(() => {
+              newTx.status = 'confirmed';
+              newTx.confirmations = 12;
+              if (!state.locked) renderView();
+              showToast(`Confirmed: Sent ${formatToken(amt, token)} ${token}`, 'success');
+            }, 4200);
+          },
+        });
+      }
+
+      function bindViewEvents() {
+        // Common tx rows
+        $$('.tx-row[data-tx-id]').forEach(row => {
+          row.addEventListener('click', () => openTxDrawer(row.dataset.txId));
+          row.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openTxDrawer(row.dataset.txId); } });
+        });
+
+        // Overview bindings
+        if (state.activeView === 'overview') {
+          attachChartHover();
+          $$('[data-tf]').forEach(btn => btn.addEventListener('click', () => { state.timeframe = btn.dataset.tf; renderView(); }));
+          $('#hero-btn-send')?.addEventListener('click', () => navigate('transfer', 'send'));
+          $('#hero-btn-receive')?.addEventListener('click', () => navigate('transfer', 'receive'));
+          $('#hero-btn-swap')?.addEventListener('click', openSwapModal);
+          $('#btn-expand-transfer')?.addEventListener('click', () => navigate('transfer'));
+          $('#btn-view-all-tx')?.addEventListener('click', () => navigate('activity'));
+          $$('[data-qmode]').forEach(btn => btn.addEventListener('click', () => { state.quickMode = btn.dataset.qmode; renderView(); }));
+          $$('[data-q-rtoken]').forEach(btn => btn.addEventListener('click', () => {
+            state.receiveToken = btn.dataset.qRtoken;
+            state.receiveNetwork = ASSETS[state.receiveToken].networks[0];
+            renderView();
+          }));
+          $('#q-copy-addr')?.addEventListener('click', () => copyText(ASSETS[state.receiveToken].address, `${state.receiveToken} address copied`));
+          $('#q-dl-qr')?.addEventListener('click', () => {
+            const a = ASSETS[state.receiveToken];
+            downloadQRPng(buildPaymentUri(state.receiveToken, a.address, state.receiveAmount, state.receiveMemo), `kestrel-${state.receiveToken.toLowerCase()}-qr.png`);
+            showToast('QR code downloaded as PNG', 'success');
+          });
+          $$('[data-quick-asset]').forEach(btn => btn.addEventListener('click', () => {
+            state.receiveToken = btn.dataset.quickAsset;
+            state.sendToken = btn.dataset.quickAsset;
+            state.receiveNetwork = ASSETS[state.receiveToken].networks[0];
+            state.sendNetwork = ASSETS[state.sendToken].networks[0];
+            navigate('transfer', 'receive');
+          }));
+
+          // Quick send form
+          const qToken = $('#q-send-token');
+          const qAmt = $('#q-send-amount');
+          const qTo = $('#q-send-to');
+          qToken?.addEventListener('change', () => {
+            state.sendToken = qToken.value;
+            state.sendNetwork = ASSETS[state.sendToken].networks[0];
+            renderView();
+          });
+          qAmt?.addEventListener('input', () => {
+            state.sendAmount = qAmt.value;
+            const v = Number(qAmt.value) || 0;
+            const est = $('#q-send-est');
+            if (est) est.textContent = v > 0 ? `≈ ${formatFiat(v * ASSETS[state.sendToken].price)}` : 'Enter amount to preview';
+          });
+          qTo?.addEventListener('input', () => { state.sendTo = qTo.value; });
+          $$('[data-qpick]').forEach(btn => btn.addEventListener('click', () => {
+            state.sendTo = btn.dataset.qpick;
+            state.sendToken = btn.dataset.qpickToken;
+            state.sendNetwork = ASSETS[state.sendToken].networks[0];
+            renderView();
+          }));
+          $$('[data-qpct]').forEach(btn => btn.addEventListener('click', () => {
+            const a = ASSETS[state.sendToken];
+            const raw = a.balance * Number(btn.dataset.qpct);
+            state.sendAmount = (a.symbol === 'USDC' ? raw.toFixed(2) : raw.toFixed(a.symbol === 'BTC' ? 5 : 4)).replace(/\.?0+$/, '');
+            renderView();
+          }));
+          $('#q-open-scanner')?.addEventListener('click', openScannerModal);
+          $('#quick-send-form')?.addEventListener('submit', (e) => {
+            e.preventDefault();
+            executeSend({ token: state.sendToken, network: ASSETS[state.sendToken].networks[0], to: state.sendTo, amount: state.sendAmount, feeTier: 'standard' });
+          });
+        }
+
+        // Transfer bindings
+        if (state.activeView === 'transfer') {
+          $$('[data-tmode]').forEach(btn => btn.addEventListener('click', () => { state.quickMode = btn.dataset.tmode; renderView(); }));
+
+          // Receive live QR updates
+          $$('[data-r-token]').forEach(btn => btn.addEventListener('click', () => {
+            state.receiveToken = btn.dataset.rToken;
+            state.receiveNetwork = ASSETS[state.receiveToken].networks[0];
+            renderView();
+          }));
+          $('#r-network')?.addEventListener('change', (e) => {
+            state.receiveNetwork = e.target.value;
+            refreshReceiveQR();
+          });
+          $('#r-amount')?.addEventListener('input', (e) => {
+            state.receiveAmount = e.target.value;
+            refreshReceiveQR();
+          });
+          $('#r-memo')?.addEventListener('input', (e) => {
+            state.receiveMemo = e.target.value;
+            refreshReceiveQR();
+          });
+          $('#r-copy-addr')?.addEventListener('click', () => copyText(ASSETS[state.receiveToken].address, `${state.receiveToken} address copied`));
+          $('#r-copy-uri')?.addEventListener('click', () => {
+            const a = ASSETS[state.receiveToken];
+            copyText(buildPaymentUri(state.receiveToken, a.address, state.receiveAmount, state.receiveMemo), 'Payment URI copied');
+          });
+          $('#r-dl-qr')?.addEventListener('click', () => {
+            const a = ASSETS[state.receiveToken];
+            downloadQRPng(buildPaymentUri(state.receiveToken, a.address, state.receiveAmount, state.receiveMemo), `kestrel-${state.receiveToken.toLowerCase()}-qr.png`);
+            showToast('QR code downloaded as PNG', 'success');
+          });
+
+          // Send form
+          $('#s-token')?.addEventListener('change', (e) => {
+            state.sendToken = e.target.value;
+            state.sendNetwork = ASSETS[state.sendToken].networks[0];
+            renderView();
+          });
+          $('#s-network')?.addEventListener('change', (e) => { state.sendNetwork = e.target.value; renderView(); });
+          $('#s-to')?.addEventListener('input', (e) => {
+            state.sendTo = e.target.value;
+            const st = $('#sum-to');
+            if (st) st.textContent = state.sendTo ? shortAddr(state.sendTo) : '—';
+          });
+          $('#s-amount')?.addEventListener('input', (e) => {
+            state.sendAmount = e.target.value;
+            refreshSendPreview();
+          });
+          $$('[data-pct]').forEach(btn => btn.addEventListener('click', () => {
+            const a = ASSETS[state.sendToken];
+            const pct = Number(btn.dataset.pct);
+            const raw = a.balance * pct;
+            state.sendAmount = (a.symbol === 'USDC' ? raw.toFixed(2) : raw.toFixed(a.symbol === 'BTC' ? 5 : 4)).replace(/\.?0+$/, '');
+            renderView();
+          }));
+          $$('[data-pick-contact]').forEach(btn => btn.addEventListener('click', () => {
+            state.sendTo = btn.dataset.pickContact;
+            state.sendToken = btn.dataset.pickToken;
+            state.sendNetwork = ASSETS[state.sendToken].networks[0];
+            renderView();
+          }));
+          $$('[data-fee-tier]').forEach(btn => btn.addEventListener('click', () => {
+            state.sendFeeTier = btn.dataset.feeTier;
+            renderView();
+          }));
+          $('#s-open-scanner')?.addEventListener('click', openScannerModal);
+          $('#full-send-form')?.addEventListener('submit', (e) => {
+            e.preventDefault();
+            executeSend({ token: state.sendToken, network: state.sendNetwork, to: state.sendTo, amount: state.sendAmount, feeTier: state.sendFeeTier });
+          });
+        }
+
+        // Activity bindings
+        if (state.activeView === 'activity') {
+          $$('[data-afilter]').forEach(btn => btn.addEventListener('click', () => { state.activityFilter = btn.dataset.afilter; renderView(); }));
+          $('#act-token')?.addEventListener('change', (e) => { state.activityToken = e.target.value; renderView(); });
+          $('#act-search')?.addEventListener('input', (e) => {
+            state.activitySearch = e.target.value;
+            const pos = e.target.selectionStart;
+            renderView();
+            const inp = $('#act-search');
+            if (inp) { inp.focus(); inp.setSelectionRange(pos, pos); }
+          });
+          $('#btn-export-csv')?.addEventListener('click', exportTransactionsCsv);
+        }
+
+        // Security bindings
+        if (state.activeView === 'security') {
+          $$('[data-sec-toggle]').forEach(btn => btn.addEventListener('click', () => {
+            const key = btn.dataset.secToggle;
+            state.security[key] = !state.security[key];
+            renderView();
+            showToast(`${state.security[key] ? 'Enabled' : 'Disabled'} setting`, 'success');
+          }));
+          $('#sec-autolock')?.addEventListener('change', (e) => {
+            state.security.autoLockMinutes = e.target.value;
+            showToast('Auto-lock timer updated', 'success');
+          });
+          $('#btn-reveal-seed')?.addEventListener('click', () => {
+            if (state.seedRevealed) {
+              state.seedRevealed = false;
+              clearInterval(seedTimer);
+              renderView();
+              return;
+            }
+            requestBiometricSignature({
+              title: 'Reveal Recovery Phrase',
+              description: 'Sensitive backup data requires biometric verification.',
+              confirmLabel: 'Authenticate & Reveal',
+              summaryRows: [
+                ['Vault', 'Main Vault (0x71C7...976F)'],
+                ['Visibility', 'Auto-hides after 30 seconds'],
+              ],
+              onAuthorized: () => {
+                state.seedRevealed = true;
+                state.seedCountdown = 30;
+                renderView();
+                clearInterval(seedTimer);
+                seedTimer = setInterval(() => {
+                  state.seedCountdown--;
+                  if (state.seedCountdown <= 0) {
+                    state.seedRevealed = false;
+                    clearInterval(seedTimer);
+                  }
+                  if (state.activeView === 'security') renderView();
+                }, 1000);
+              },
+            });
+          });
+          $('#btn-copy-seed')?.addEventListener('click', () => copyText(DEMO_SEED_PHRASE.join(' '), 'Demo recovery phrase copied'));
+          $$('[data-revoke]').forEach(btn => btn.addEventListener('click', () => {
+            state.sessions = state.sessions.filter(s => s.id !== btn.dataset.revoke);
+            renderView();
+            showToast('Device session revoked', 'success');
+          }));
+        }
+      }
+
+      let seedTimer = null;
+
+      function refreshReceiveQR() {
+        const a = ASSETS[state.receiveToken];
+        const uri = buildPaymentUri(state.receiveToken, a.address, state.receiveAmount, state.receiveMemo);
+        const box = $('#r-qr-box');
+        if (box) box.innerHTML = renderQRSvg(uri, 228);
+        const cap = $('#r-qr-caption');
+        if (cap) {
+          cap.textContent = state.receiveAmount && Number(state.receiveAmount) > 0
+            ? `Requesting ${state.receiveAmount} ${a.symbol} (≈ ${formatFiat(Number(state.receiveAmount) * a.price)})`
+            : `Scan to send ${a.symbol} on ${state.receiveNetwork}`;
+        }
+        const pre = $('#r-uri-preview');
+        if (pre) pre.textContent = uri;
+      }
+
+      function refreshSendPreview() {
+        const a = ASSETS[state.sendToken];
+        const amt = Number(state.sendAmount) || 0;
+        const fee = a.fees[state.sendFeeTier];
+        const feeUsd = fee * (ASSETS[a.feeUnit]?.price || 1);
+        const usd = amt * a.price;
+        const over = amt > a.balance;
+        const prev = $('#s-fiat-preview');
+        if (prev) {
+          prev.className = `text-[12px] tnum ${over ? 'text-[#f87171]' : 'text-[#71717a]'}`;
+          prev.textContent = over ? 'Exceeds available balance' : `≈ ${formatFiat(usd)}`;
+        }
+        const sumAmt = $('#sum-amt');
+        if (sumAmt) sumAmt.textContent = amt > 0 ? `${formatToken(amt, a.symbol)} ${a.symbol}` : '—';
+        const sumTot = $('#sum-total');
+        if (sumTot) sumTot.textContent = formatFiat(usd + feeUsd);
+      }
+
+      function exportTransactionsCsv() {
+        const header = ['ID', 'Date', 'Type', 'Status', 'Token', 'Amount', 'USD Value', 'Counterparty', 'Address', 'Network', 'Fee', 'Hash', 'Memo'];
+        const rows = state.transactions.map(t => [
+          t.id, new Date(t.timestamp).toISOString(), t.type, t.status, t.token, t.amount, t.usdValue.toFixed(2),
+          `"${t.counterparty.replace(/"/g, '""')}"`, t.address, t.network, t.fee, t.hash, `"${(t.memo || '').replace(/"/g, '""')}"`
+        ].join(','));
+        const csv = [header.join(','), ...rows].join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'kestrel-transactions.csv';
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Exported transaction history CSV', 'success');
+      }
+
+      /* =====================================================================
+       * 9. QR Scanner Simulation Modal & Swap Modal
+       * ===================================================================== */
+      function openScannerModal() {
+        const samples = [
+          { label: 'Adaeze Okonkwo (ETH)', uri: 'ethereum:0x94B2e8C17f6a4021cE39A89f1135D4b6327dA02F?value=0.35', token: 'ETH' },
+          { label: 'Ledger Cold Vault (BTC)', uri: 'bitcoin:bc1q9f8a7s6d5f4g3h2j1k0l9p8o7i6u5y4t3r2e1w?amount=0.04', token: 'BTC' },
+          { label: 'Tunde Bello (SOL)', uri: 'solana:9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM?amount=6.5', token: 'SOL' },
+        ];
+        $('#scanner-samples').innerHTML = samples.map(s => `
+          <button type="button" data-sample-uri="${escapeHtml(s.uri)}" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl border border-white/[0.07] bg-[#121216] hover:bg-[#19191f] text-left transition cursor-pointer">
+            <div class="flex items-center gap-2.5 min-w-0">
+              ${TOKEN_LOGOS[s.token]}
+              <div class="min-w-0">
+                <div class="text-[13px] font-medium text-[#f4f4f5] truncate">${escapeHtml(s.label)}</div>
+                <div class="text-[12px] font-mono-num text-[#71717a] truncate">${escapeHtml(s.uri.slice(0, 34))}…</div>
+              </div>
+            </div>
+            <span class="text-[12px] text-[#34d399] shrink-0">Use</span>
+          </button>
+        `).join('');
+        $('#scanner-samples').querySelectorAll('[data-sample-uri]').forEach(btn => {
+          btn.addEventListener('click', () => applyScannedUri(btn.dataset.sampleUri));
+        });
+        $('#scanner-modal').classList.remove('hidden');
+      }
+
+      function applyScannedUri(raw) {
+        const text = raw.trim();
+        if (!text) return;
+        let token = state.sendToken, addr = text, amt = '';
+        if (text.includes(':')) {
+          const [scheme, rest] = text.split(':');
+          const sc = scheme.toLowerCase();
+          if (sc === 'ethereum') token = 'ETH';
+          else if (sc === 'bitcoin') token = 'BTC';
+          else if (sc === 'solana') token = 'SOL';
+          const [path, query] = rest.split('?');
+          addr = path;
+          if (query) {
+            const p = new URLSearchParams(query);
+            amt = p.get('amount') || p.get('value') || '';
+          }
+        }
+        state.sendToken = token;
+        state.sendNetwork = ASSETS[token].networks[0];
+        state.sendTo = addr;
+        if (amt) state.sendAmount = amt;
+        state.quickMode = 'send';
+        $('#scanner-modal').classList.add('hidden');
+        renderView();
+        showToast(`Decoded ${token} QR payload`, 'success');
+      }
+
+      function openSwapModal() {
+        const fromSel = $('#swap-from');
+        const toSel = $('#swap-to');
+        const opts = Object.keys(ASSETS).map(s => `<option value="${s}">${s}</option>`).join('');
+        fromSel.innerHTML = opts;
+        toSel.innerHTML = opts;
+        fromSel.value = 'ETH';
+        toSel.value = 'USDC';
+        updateSwapQuote();
+        $('#swap-modal').classList.remove('hidden');
+      }
+
+      function updateSwapQuote() {
+        const from = $('#swap-from').value;
+        const to = $('#swap-to').value;
+        const amt = Number($('#swap-amount').value) || 0;
+        const fa = ASSETS[from], ta = ASSETS[to];
+        const feeRatio = 0.0015;
+        const outRaw = from === to ? amt : (amt * fa.price * (1 - feeRatio)) / ta.price;
+        const usd = amt * fa.price;
+
+        $('#swap-from-bal').textContent = `${formatToken(fa.balance, from)} ${from}`;
+        $('#swap-to-bal').textContent = `Bal: ${formatToken(ta.balance, to)} ${to}`;
+        $('#swap-out-amount').textContent = amt > 0 ? formatToken(outRaw, to) : '0.00';
+        $('#swap-from-fiat').textContent = formatFiat(usd);
+        $('#swap-to-fiat').textContent = formatFiat(outRaw * ta.price);
+        $('#swap-rate-label').textContent = `1 ${from} = ${formatToken(fa.price / ta.price, to)} ${to}`;
+        $('#swap-fee-label').textContent = formatFiat(usd * feeRatio);
+        $('#swap-submit').disabled = amt <= 0 || amt > fa.balance || from === to;
+      }
+
+      /* =====================================================================
+       * 10. Global Bootstrap & Event Listeners
+       * ===================================================================== */
+      function init() {
+        probeWebAuthnSupport();
+        buildPinPad();
+
+        // Lock overlay listeners
+        $('#btn-unlock-face').addEventListener('click', () => unlockVaultWithBiometric('Face ID'));
+        $('#btn-unlock-touch').addEventListener('click', () => unlockVaultWithBiometric('Touch ID'));
+        $('#btn-switch-pin').addEventListener('click', () => {
+          $('#lock-bio-panel').classList.add('hidden');
+          $('#lock-pin-panel').classList.remove('hidden');
+        });
+        $('#btn-switch-bio').addEventListener('click', () => {
+          $('#lock-pin-panel').classList.add('hidden');
+          $('#lock-bio-panel').classList.remove('hidden');
+        });
+
+        // Navigation listeners (desktop sidebar + mobile dock)
+        $$('[data-nav]').forEach(btn => btn.addEventListener('click', () => navigate(btn.dataset.nav)));
+
+        // Top controls
+        $('#fiat-select').addEventListener('change', (e) => {
+          state.fiat = e.target.value;
+          renderView();
+        });
+        $('#btn-toggle-privacy').addEventListener('click', () => {
+          state.privacyHidden = !state.privacyHidden;
+          renderView();
+        });
+        $('#btn-open-swap-top').addEventListener('click', openSwapModal);
+        $('#btn-lock-sidebar').addEventListener('click', lockVault);
+        $('#btn-lock-top').addEventListener('click', lockVault);
+
+        // Bio modal
+        $('#bio-modal-close').addEventListener('click', closeBioModal);
+        $('#bio-modal-cancel').addEventListener('click', closeBioModal);
+        $('#bio-modal-confirm').addEventListener('click', executeBioModalSign);
+
+        // Scanner modal
+        $('#scanner-close').addEventListener('click', () => $('#scanner-modal').classList.add('hidden'));
+        $('#scanner-apply-uri').addEventListener('click', () => applyScannedUri($('#scanner-uri-input').value));
+        $('#scanner-modal').addEventListener('click', (e) => { if (e.target.id === 'scanner-modal') $('#scanner-modal').classList.add('hidden'); });
+
+        // Tx drawer backdrop
+        $('#tx-drawer-backdrop').addEventListener('click', (e) => { if (e.target.id === 'tx-drawer-backdrop') closeTxDrawer(); });
+
+        // Swap modal listeners
+        $('#swap-close').addEventListener('click', () => $('#swap-modal').classList.add('hidden'));
+        $('#swap-modal').addEventListener('click', (e) => { if (e.target.id === 'swap-modal') $('#swap-modal').classList.add('hidden'); });
+        ['swap-from', 'swap-to', 'swap-amount'].forEach(id => $(`#${id}`).addEventListener('input', updateSwapQuote));
+        $('#swap-max-btn').addEventListener('click', () => {
+          const from = $('#swap-from').value;
+          $('#swap-amount').value = ASSETS[from].balance;
+          updateSwapQuote();
+        });
+        $('#swap-flip').addEventListener('click', () => {
+          const f = $('#swap-from').value, t = $('#swap-to').value;
+          $('#swap-from').value = t;
+          $('#swap-to').value = f;
+          updateSwapQuote();
+        });
+        $('#swap-submit').addEventListener('click', () => {
+          const from = $('#swap-from').value;
+          const to = $('#swap-to').value;
+          const amt = Number($('#swap-amount').value) || 0;
+          const fa = ASSETS[from], ta = ASSETS[to];
+          const out = (amt * fa.price * 0.9985) / ta.price;
+          $('#swap-modal').classList.add('hidden');
+          requestBiometricSignature({
+            title: 'Authorize Token Swap',
+            description: `Swap ${formatToken(amt, from)} ${from} for approximately ${formatToken(out, to)} ${to}.`,
+            confirmLabel: 'Sign & Swap',
+            summaryRows: [
+              ['You Pay', `${formatToken(amt, from)} ${from} (${formatFiat(amt * fa.price)})`],
+              ['You Receive', `<span class="text-[#34d399]">+${formatToken(out, to)} ${to}</span>`],
+              ['Route', 'Kestrel Aggregator · Best Execution'],
+              ['Protocol Fee', formatFiat(amt * fa.price * 0.0015)],
+            ],
+            onAuthorized: () => {
+              fa.balance = Math.max(0, fa.balance - amt);
+              ta.balance += out;
+              state.transactions.unshift({
+                id: `tx-${Date.now()}`,
+                type: 'swap',
+                status: 'confirmed',
+                token: from,
+                toToken: to,
+                amount: amt,
+                toAmount: out,
+                usdValue: amt * fa.price,
+                counterparty: 'Kestrel Swap Router',
+                address: '0x68b3465833fb72A70ecDF485E0e4C7bD8665Fc45',
+                network: fa.networks[0],
+                fee: fa.fees.standard,
+                feeUsd: fa.fees.standard * (ASSETS[fa.feeUnit]?.price || 1),
+                timestamp: Date.now(),
+                hash: randomHash(from),
+                block: 21492880,
+                confirmations: 12,
+                maxConfirmations: 12,
+                memo: 'Biometrically signed instant swap',
+              });
+              renderView();
+              showToast(`Swapped ${formatToken(amt, from)} ${from} → ${formatToken(out, to)} ${to}`, 'success');
+            },
+          });
+        });
+
+        // Keyboard shortcuts
+        document.addEventListener('keydown', (e) => {
+          if (state.locked) return;
+          if (e.key === 'Escape') {
+            closeTxDrawer();
+            closeBioModal();
+            $('#scanner-modal').classList.add('hidden');
+            $('#swap-modal').classList.add('hidden');
+            return;
+          }
+          const tag = document.activeElement?.tagName;
+          if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+          if (e.key === '1') navigate('overview');
+          else if (e.key === '2') navigate('transfer');
+          else if (e.key === '3') navigate('activity');
+          else if (e.key === '4') navigate('security');
+          else if (e.key.toLowerCase() === 'l') lockVault();
+        });
+
+        // Subtle live gas ticker
+        setInterval(() => {
+          const g = 11 + Math.floor(Math.random() * 7);
+          const el = $('#sidebar-gas');
+          if (el) el.textContent = `${g} gwei`;
+        }, 7000);
+
+        // Initial render behind lock screen so blur preview looks rich & authentic
+        renderView();
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
